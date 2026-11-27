@@ -6,8 +6,8 @@ from unittest.mock import patch
 from pydantic import ValidationError
 from fastapi import HTTPException
 
-from app.db.models import OrgSyncLog
-from app.main import app, attachment_preview_kind, validate_worklog_quantity, worklog_workday_count
+from app.db.models import ContractStage, OrgSyncLog
+from app.main import app, attachment_preview_kind, next_contract_stage, validate_worklog_quantity, worklog_workday_count
 from app.schemas import CashDocumentAttachmentView, IntegrationNotificationView, OrgSyncLogView, ProjectCreate, ProjectList, ProjectView, WorklogCreate
 from app.services.feishu import FeishuAdapter
 
@@ -174,6 +174,40 @@ class ContractAttachmentPreviewTest(unittest.TestCase):
         })
         self.assertEqual(view.document_type, "PAYMENT")
         self.assertTrue(view.can_preview)
+
+
+class ContractNextStageTest(unittest.TestCase):
+    def stage(self, name: str, status: str, sort_order: int, planned_date: date | None = None) -> ContractStage:
+        return ContractStage(
+            contract_id=1,
+            name=name,
+            amount=100,
+            status=status,
+            sort_order=sort_order,
+            planned_date=planned_date,
+        )
+
+    def test_unplanned_pending_stage_is_still_the_next_stage(self):
+        stages = [
+            self.stage("第一阶段", "DONE", 1),
+            self.stage("第二阶段", "PENDING", 2),
+            self.stage("第三阶段", "PENDING", 3, date(2026, 12, 1)),
+        ]
+        result = next_contract_stage(stages)
+        self.assertIsNotNone(result)
+        self.assertEqual(result.name, "第二阶段")
+        self.assertIsNone(result.planned_date)
+
+    def test_partial_stage_precedes_later_pending_stage(self):
+        stages = [
+            self.stage("第一阶段", "PARTIAL", 1, date(2026, 11, 20)),
+            self.stage("第二阶段", "PENDING", 2, date(2026, 11, 15)),
+        ]
+        self.assertEqual(next_contract_stage(stages).name, "第一阶段")
+
+    def test_completed_or_empty_stage_list_has_no_next_stage(self):
+        self.assertIsNone(next_contract_stage([]))
+        self.assertIsNone(next_contract_stage([self.stage("第一阶段", "DONE", 1)]))
 
 
 if __name__ == "__main__":

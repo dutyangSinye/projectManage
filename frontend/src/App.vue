@@ -87,6 +87,7 @@ type Page =
   | "receiptLedger"
   | "paymentPlans"
   | "businessAnalysis"
+  | "expenseContractAnalysis"
   | "projectExpenses"
   | "laborCosts"
   | "expenseDetail"
@@ -208,6 +209,7 @@ type ProjectContract = {
   remaining_amount?: number;
   settlement_rate?: number | null;
   settled_document_count?: number;
+  next_stage_name?: string | null;
   next_stage_date?: string | null;
 };
 type DocumentAttachment = {
@@ -234,6 +236,8 @@ type ProjectContractStage = {
   tax_rate?: number;
   tax_amount?: number;
   planned_date: string | null;
+  payment_applied_at?: string | null;
+  latest_approval_completed_at?: string | null;
   remind_days_before?: number;
   reminder_paused?: boolean;
   sort_order: number;
@@ -242,6 +246,14 @@ type ProjectContractStage = {
   remaining_amount?: number;
   settlement_rate?: number | null;
   settled_document_count?: number;
+};
+type ExpenseContractAnalysis = {
+  summary: { contract_count: number; supplier_count: number; contract_amount: number; company_contract_amount: number; supplier_share: number | null; stage_amount: number; paid_amount: number; pending_amount: number; remaining_amount: number; payment_rate: number | null; stage_count: number; missing_planned_date_count: number; overpaid_stage_count: number; mismatched_contract_count: number; pending_payment_count: number; overdue_amount: number | null; upcoming_amount: number | null };
+  suppliers: { id: number; name: string; contract_count: number; contract_amount: number; paid_amount: number; pending_amount: number }[];
+  contracts: { id: number; name: string; contract_no: string; supplier_id: number; supplier_name: string; project_id: number; project_name: string; amount: number; paid_amount: number; pending_amount: number; remaining_amount: number; stage_amount: number }[];
+  stages: { id: number; contract_id: number; contract_name: string; supplier_name: string; project_name: string; name: string; amount: number; paid_amount: number; pending_amount: number; remaining_amount: number; planned_date: string | null; payment_applied_at: string | null; latest_approval_completed_at: string | null; payment_count: number; status: string }[];
+  trend: { month: string; applied_amount: number; paid_amount: number }[];
+  approval_efficiency: { completed_count: number; median_hours: number | null; p90_hours: number | null };
 };
 type Receipt = {
   id: number;
@@ -1362,6 +1374,7 @@ const initialPage = (() => {
     "projects",
     "projectDetail",
     "projectContracts",
+    "expenseContractAnalysis",
     "contractDetail",
     "projectReceipts",
     "receiptDetail",
@@ -1498,6 +1511,43 @@ const paymentPlanForm = reactive({
 const businessAnalysis = ref<BusinessAnalysis | null>(null);
 const businessAnalysisLoading = ref(false);
 const businessAnalysisMonth = ref(applicationDate().slice(0, 7));
+const expenseAnalysis = ref<ExpenseContractAnalysis | null>(null);
+const expenseAnalysisLoading = ref(false);
+const expenseAnalysisError = ref("");
+const expenseAnalysisSupplier = ref(0);
+const expenseAnalysisProject = ref(0);
+const expenseAnalysisStatus = ref("");
+const expenseAnalysisKeyword = ref("");
+const expenseAnalysisSupplierOptions = ref<{ id: number; name: string }[]>([]);
+const expenseAnalysisProjectOptions = ref<{ id: number; name: string }[]>([]);
+const expenseAnalysisContract = ref(0);
+const expenseAnalysisIssue = ref("");
+const visibleExpenseAnalysisStages = computed(() => (expenseAnalysis.value?.stages || []).filter((item) => {
+  if (expenseAnalysisContract.value && item.contract_id !== expenseAnalysisContract.value) return false;
+  if (expenseAnalysisIssue.value === "missing") return !item.planned_date;
+  if (expenseAnalysisIssue.value === "pending") return item.pending_amount > 0;
+  if (expenseAnalysisIssue.value === "overpaid") return item.paid_amount > item.amount + 0.01;
+  return true;
+}));
+const expenseAnalysisContractRows = computed(() => {
+  const stagesByContract = new Map<number, ExpenseContractAnalysis["stages"]>();
+  for (const stage of expenseAnalysis.value?.stages || []) {
+    const stages = stagesByContract.get(stage.contract_id) || [];
+    stages.push(stage);
+    stagesByContract.set(stage.contract_id, stages);
+  }
+  return (expenseAnalysis.value?.contracts || []).map((contract) => {
+    const stages = stagesByContract.get(contract.id) || [];
+    return { ...contract, stages, currentStage: stages.find((stage) => stage.remaining_amount > 0) || null };
+  });
+});
+const visibleExpenseAnalysisContractGroups = computed(() => {
+  const visibleStageIds = new Set(visibleExpenseAnalysisStages.value.map((stage) => stage.id));
+  return expenseAnalysisContractRows.value
+    .filter((contract) => !expenseAnalysisContract.value || contract.id === expenseAnalysisContract.value)
+    .map((contract) => ({ ...contract, visibleStages: contract.stages.filter((stage) => visibleStageIds.has(stage.id)) }))
+    .filter((contract) => !expenseAnalysisIssue.value || contract.visibleStages.length > 0);
+});
 const projectExpenses = ref<ProjectCostEntry[]>([]);
 const projectExpenseTotal = ref(0);
 const expensePage = ref(1);
@@ -1859,9 +1909,30 @@ const contractFilterStatus = ref("");
 const contractFilterStart = ref("");
 const contractFilterEnd = ref("");
 const contractFilterKeyword = ref("");
+const editingContractProjectName = ref("");
+const contractProjectsLoading = ref(false);
+const contractProjectsError = ref("");
+const contractProjectOptions = computed(() => {
+  const options = projects.value.map(({ id, name }) => ({ id, name }));
+  const currentId = Number(contractForm.project_id);
+  if (currentId && editingContractProjectName.value && !options.some((item) => item.id === currentId)) {
+    options.unshift({ id: currentId, name: editingContractProjectName.value });
+  }
+  return options;
+});
+const contractCounterpartyOptions = computed(() =>
+  (contractFilterType.value || contractTab.value) === "INCOME" ? customers.value : suppliers.value,
+);
+const selectContractTab = (tab: "INCOME" | "EXPENSE") => {
+  contractTab.value = tab;
+  contractFilterType.value = "";
+  contractFilterCounterparty.value = 0;
+  void refreshContracts();
+};
 const contractFormOpen = ref(false);
 const editingContractId = ref<number | null>(null);
 const selectedContract = ref<ProjectContract | null>(null);
+const contractDetailReturnPage = ref<Page>("projectContracts");
 const contractDetailStages = ref<ProjectContractStage[]>([]);
 const contractAttachments = ref<ContractAttachment[]>([]);
 const contractAttachmentsLoading = ref(false);
@@ -1920,6 +1991,9 @@ const organizationPickerSaving = ref(false);
 const stageFormOpen = ref(false);
 const stageListOpen = ref(false);
 const stageContractId = ref(0);
+const stageContractIsExpense = computed(() =>
+  (selectedContract.value?.id === stageContractId.value ? selectedContract.value : projectContracts.value.find((item) => item.id === stageContractId.value))?.contract_type === "EXPENSE",
+);
 const contractStagesLoading = ref(false);
 const editingStageId = ref<number | null>(null);
 const stageForm = reactive({
@@ -1929,6 +2003,7 @@ const stageForm = reactive({
   tax_rate: 0,
   tax_amount: 0,
   planned_date: "",
+  payment_applied_at: "",
   remind_days_before: 7,
   reminder_paused: false,
   sort_order: 0,
@@ -3534,6 +3609,7 @@ const go = (target: Page) => {
     receiptLedger: "receipt_ledger",
     paymentPlans: "payment_plan",
     businessAnalysis: "business_analysis",
+    expenseContractAnalysis: "contracts",
     projectExpenses: "project_expenses",
     laborCosts: "labor_costs",
     expenseDetail: "project_expenses",
@@ -3580,6 +3656,7 @@ const go = (target: Page) => {
   if (target === "receiptLedger") void refreshReceiptLedger();
   if (target === "paymentPlans") void refreshPaymentPlans();
   if (target === "businessAnalysis") void refreshBusinessAnalysis();
+  if (target === "expenseContractAnalysis") void refreshExpenseContractAnalysis();
   if (target === "projectExpenses" || target === "laborCosts") {
     void refreshProjectExpenses();
   }
@@ -3830,6 +3907,7 @@ const selectedExpenseBudgetItem = computed(() =>
 );
 const resetContractForm = () => {
   editingContractId.value = null;
+  editingContractProjectName.value = "";
   contractFormOpen.value = false;
   contractAttachments.value = [];
   pendingContractFiles.value = [];
@@ -3852,13 +3930,27 @@ const resetContractForm = () => {
     description: "",
   });
 };
+const refreshContractProjectOptions = async () => {
+  contractProjectsLoading.value = true;
+  contractProjectsError.value = "";
+  try {
+    projects.value = await api<Project[]>("/api/v1/projects");
+  } catch (error) {
+    contractProjectsError.value = error instanceof Error ? error.message : "项目选项加载失败";
+  } finally {
+    contractProjectsLoading.value = false;
+  }
+};
 const openContractForm = () => {
   resetContractForm();
   contractFormOpen.value = true;
+  void refreshContractProjectOptions();
 };
 const editContract = (item: ProjectContract) => {
   editingContractId.value = item.id;
+  editingContractProjectName.value = item.project_name;
   contractFormOpen.value = true;
+  void refreshContractProjectOptions();
   contractAttachments.value = [];
   pendingContractFiles.value = [];
   Object.assign(contractForm, {
@@ -4211,6 +4303,7 @@ const openContractDetail = async (item: ProjectContract) => {
     return;
   }
   selectedContract.value = item;
+  if (page.value !== "contractDetail") contractDetailReturnPage.value = page.value === "expenseContractAnalysis" ? "expenseContractAnalysis" : "projectContracts";
   contractDetailStages.value = [];
   contractAttachments.value = [];
   contractDetailError.value = "";
@@ -4237,7 +4330,7 @@ const closeContractDetail = () => {
   contractDetailStages.value = [];
   contractAttachments.value = [];
   contractDetailError.value = "";
-  go("projectContracts");
+  go(contractDetailReturnPage.value);
 };
 const openContractStages = (item: ProjectContract) => {
   stageContractId.value = item.id;
@@ -4256,6 +4349,7 @@ const openStageForm = (contractId: number, stage: ProjectContractStage | null = 
     tax_rate: stage?.tax_rate ?? 0,
     tax_amount: stage?.tax_amount ?? 0,
     planned_date: stage?.planned_date || "",
+    payment_applied_at: stage?.payment_applied_at?.slice(0, 16) || "",
     remind_days_before: stage?.remind_days_before ?? 7,
     reminder_paused: stage?.reminder_paused ?? false,
     sort_order: stage?.sort_order || 0,
@@ -4277,6 +4371,7 @@ const saveStage = async () => {
     const payload = {
       ...stageForm,
       planned_date: stageForm.planned_date || null,
+      payment_applied_at: stageForm.payment_applied_at || null,
     };
     await api<ProjectContractStage>(url, {
       method: editingStageId.value ? "PATCH" : "POST",
@@ -4751,6 +4846,62 @@ const refreshBusinessAnalysis = async () => {
   } finally {
     businessAnalysisLoading.value = false;
   }
+};
+const refreshExpenseContractAnalysis = async () => {
+  if (!canManage("contracts")) return;
+  expenseAnalysisLoading.value = true;
+  expenseAnalysisError.value = "";
+  try {
+    const params = new URLSearchParams();
+    if (expenseAnalysisSupplier.value) params.set("supplier_id", String(expenseAnalysisSupplier.value));
+    if (expenseAnalysisProject.value) params.set("project_id", String(expenseAnalysisProject.value));
+    if (expenseAnalysisStatus.value) params.set("status", expenseAnalysisStatus.value);
+    if (expenseAnalysisKeyword.value.trim()) params.set("keyword", expenseAnalysisKeyword.value.trim());
+    expenseAnalysis.value = await api<ExpenseContractAnalysis>(`/api/v1/expense-contract-analysis?${params}`);
+    if (!expenseAnalysisSupplier.value && !expenseAnalysisProject.value && !expenseAnalysisStatus.value && !expenseAnalysisKeyword.value.trim()) {
+      expenseAnalysisSupplierOptions.value = expenseAnalysis.value.suppliers.map(({ id, name }) => ({ id, name }));
+      expenseAnalysisProjectOptions.value = [...new Map(expenseAnalysis.value.contracts.map(({ project_id: id, project_name: name }) => [id, { id, name }])).values()];
+    }
+  } catch (error) {
+    expenseAnalysisError.value = error instanceof Error ? error.message : "支出合同分析加载失败";
+  } finally {
+    expenseAnalysisLoading.value = false;
+  }
+};
+const resetExpenseContractAnalysis = () => {
+  expenseAnalysisSupplier.value = 0;
+  expenseAnalysisProject.value = 0;
+  expenseAnalysisStatus.value = "";
+  expenseAnalysisKeyword.value = "";
+  expenseAnalysisContract.value = 0;
+  expenseAnalysisIssue.value = "";
+  void refreshExpenseContractAnalysis();
+};
+const openExpenseAnalysisContract = (contractId: number) => {
+  void openContractDetail({ id: contractId } as ProjectContract);
+};
+const exportExpenseAnalysis = () => {
+  if (!expenseAnalysis.value) return;
+  const cell = (value: string | number | null) => {
+    const raw = String(value ?? "");
+    const safe = typeof value === "number" ? raw : /^[=+@\-\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replaceAll('"', '""')}"`;
+  };
+  const rows = [
+    ["供应商", "合同", "项目", "阶段", "阶段金额", "计划付款日", "付款申请时间", "最后审批完成时间", "已付", "审批中", "待付余额"],
+    ...visibleExpenseAnalysisStages.value.map((item) => [
+      item.supplier_name, item.contract_name, item.project_name, item.name, item.amount,
+      item.planned_date || "", item.payment_applied_at || "", item.latest_approval_completed_at || "",
+      item.paid_amount, item.pending_amount, item.remaining_amount,
+    ]),
+  ];
+  const blob = new Blob(["\uFEFF", rows.map((row) => row.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `支出合同阶段明细-${applicationDate()}.csv`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 const openPaymentApproval = async (item: Payment) => {
   try {
@@ -6997,6 +7148,7 @@ const mobileManagementItems = computed(() =>
     { page: "receiptLedger", permission: "receipt_ledger" as ManagementPermission, label: "回款台账", icon: "receipt" },
     { page: "paymentPlans", permission: "payment_plan" as ManagementPermission, label: "付款计划", icon: "payment" },
     { page: "businessAnalysis", permission: "business_analysis" as ManagementPermission, label: "经营分析", icon: "board" },
+    { page: "expenseContractAnalysis", permission: "contracts" as ManagementPermission, label: "支出合同分析", icon: "board" },
     { page: "projectExpenses", permission: "project_expenses" as ManagementPermission, label: "项目费用", icon: "cost" },
     { page: "laborCosts", permission: "labor_costs" as ManagementPermission, label: "人工成本结转", icon: "cost" },
     { page: "costReview", permission: "cost_review" as ManagementPermission, label: "费用复核", icon: "cost" },
@@ -7098,6 +7250,7 @@ const pageTitle = computed(
       receiptLedger: "回款台账",
       paymentPlans: "付款计划",
       businessAnalysis: "经营分析",
+      expenseContractAnalysis: "支出合同分析",
       projectExpenses: "项目费用",
       laborCosts: "人工成本结转",
       expenseDetail: "成本单详情",
@@ -9369,6 +9522,7 @@ const syncOrgUsers = async () => {
 const loadRequestedPage = async () => {
   if (page.value === "projects") await refreshProjectPage();
   if (page.value === "projectContracts") await refreshContracts();
+  if (page.value === "expenseContractAnalysis") await refreshExpenseContractAnalysis();
   if (page.value === "projectReceipts") await refreshReceipts();
   if (page.value === "receiptDetail") {
     const receiptId = Number(new URLSearchParams(window.location.search).get("id") || 0);
@@ -9616,6 +9770,9 @@ onMounted(() => {
           @click="go('businessAnalysis')"
         >
           <span class="nav-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/menu-icons.svg#board"></use></svg></span><span>经营分析</span>
+        </button>
+        <button v-if="canManage('contracts')" class="nav-item" :class="{ active: page === 'expenseContractAnalysis' }" @click="go('expenseContractAnalysis')">
+          <span class="nav-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/menu-icons.svg#board"></use></svg></span><span>支出合同分析</span>
         </button>
         <button
           v-if="canManage('project_expenses')"
@@ -11445,9 +11602,11 @@ onMounted(() => {
                         <button
                           v-if="canAction('projects', 'EDIT')"
                           class="text-button"
+                          aria-label="管理项目人员"
+                          title="管理项目人员"
                           @click="openProjectMembersModal(project)"
                         >
-                          项目人员
+                          人员
                         </button>
                         <button
                           v-if="canAction('projects', 'EDIT')"
@@ -12286,14 +12445,14 @@ onMounted(() => {
             <button
               type="button"
               :class="{ active: contractTab === 'INCOME' }"
-              @click="contractTab = 'INCOME'; contractFilterType = ''; refreshContracts()"
+              @click="selectContractTab('INCOME')"
             >
               收入合同
             </button>
             <button
               type="button"
               :class="{ active: contractTab === 'EXPENSE' }"
-              @click="contractTab = 'EXPENSE'; contractFilterType = ''; refreshContracts()"
+              @click="selectContractTab('EXPENSE')"
             >
               支出合同
             </button>
@@ -12311,7 +12470,7 @@ onMounted(() => {
               </label>
               <label>
                 合同类型
-                <select v-model="contractFilterType">
+                <select v-model="contractFilterType" @change="contractFilterCounterparty = 0">
                   <option value="">全部类型</option>
                   <option value="INCOME">收入合同</option>
                   <option value="EXPENSE">支出合同</option>
@@ -12321,10 +12480,7 @@ onMounted(() => {
                 往来单位
                 <select v-model.number="contractFilterCounterparty">
                   <option :value="0">全部单位</option>
-                  <option v-for="item in customers" :key="'c' + item.id" :value="item.id">
-                    {{ item.name }}
-                  </option>
-                  <option v-for="item in suppliers" :key="'s' + item.id" :value="item.id">
+                  <option v-for="item in contractCounterpartyOptions" :key="item.id" :value="item.id">
                     {{ item.name }}
                   </option>
                 </select>
@@ -12384,7 +12540,10 @@ onMounted(() => {
                     <td>{{ item.contract_type === 'EXPENSE' ? (item.budget_item_name || '未归集') : '—' }}</td>
                     <td>{{ moneyText(item.amount) }}</td>
                     <td><strong>{{ moneyText(item.settled_amount) }}</strong><small>{{ item.settlement_rate === null || item.settlement_rate === undefined ? "暂无" : formatProjectDays(item.settlement_rate) + "%" }} · 剩余 {{ moneyText(item.remaining_amount ?? Math.max(item.amount - item.settled_amount, 0)) }}</small></td>
-                    <td>{{ item.next_stage_date || "暂无待执行阶段" }}<small>{{ item.stage_count }} 个阶段</small></td>
+                    <td>
+                      {{ item.next_stage_name || (item.stage_count ? "全部阶段已完成" : "尚未设置阶段") }}
+                      <small>{{ item.next_stage_name ? (item.next_stage_date || "未排期") + " · " : "" }}{{ item.stage_count }} 个阶段</small>
+                    </td>
                     <td>{{ contractStatusLabel(item.status) }}</td>
                     <td>
                       <div class="table-actions">
@@ -12411,15 +12570,18 @@ onMounted(() => {
               <div class="form-grid">
                 <label>合同编号<input v-model.trim="contractForm.contract_no" placeholder="例如：合同编号-2026-001" /></label>
                 <label>合同名称<input v-model.trim="contractForm.name" placeholder="请输入合同名称" /></label>
-                <label>
-                  所属项目
-                  <select v-model.number="contractForm.project_id">
-                    <option :value="0" disabled>请选择项目</option>
-                    <option v-for="item in managedProjects" :key="item.id" :value="item.id">
-                      {{ item.name }}
-                    </option>
-                  </select>
-                </label>
+                <div class="contract-project-field">
+                  <label>
+                    所属项目
+                    <select v-model.number="contractForm.project_id">
+                      <option :value="0" disabled>{{ contractProjectsLoading && !contractProjectOptions.length ? '正在加载项目…' : '请选择项目' }}</option>
+                      <option v-for="item in contractProjectOptions" :key="item.id" :value="item.id">
+                        {{ item.name }}
+                      </option>
+                    </select>
+                  </label>
+                  <button v-if="contractProjectsError" type="button" class="text-button" @click="refreshContractProjectOptions">项目加载失败，重新加载</button>
+                </div>
                 <label>
                   合同类型
                   <select v-model="contractForm.contract_type">
@@ -12541,6 +12703,7 @@ onMounted(() => {
                 <label>阶段未税金额<input v-model.number="stageForm.amount_without_tax" type="number" min="0" step="0.01" @input="syncTaxFields(stageForm, 'net')" /></label>
                 <label>税额<input :value="moneyText(stageForm.tax_amount)" disabled /></label>
                 <label>计划日期<input v-model="stageForm.planned_date" type="date" /></label>
+                <label v-if="stageContractIsExpense">付款申请时间<input v-model="stageForm.payment_applied_at" type="datetime-local" /></label>
                 <label>提前提醒<input v-model.number="stageForm.remind_days_before" type="number" min="0" max="365" /></label>
                 <label>排序<input v-model.number="stageForm.sort_order" type="number" min="0" /></label>
                 <label class="checkbox-field"><input v-model="stageForm.reminder_paused" type="checkbox" /> 暂停提醒</label>
@@ -12557,7 +12720,7 @@ onMounted(() => {
           <template v-if="selectedContract">
             <div class="page-head contract-detail-head">
               <div>
-                <button class="text-button contract-back" @click="closeContractDetail">← 返回合同列表</button>
+                <button class="text-button contract-back" @click="closeContractDetail">← {{ contractDetailReturnPage === 'expenseContractAnalysis' ? '返回支出合同分析' : '返回合同列表' }}</button>
                 <div class="eyebrow">项目合同详情</div>
                 <h1>{{ selectedContract.name }}</h1>
                 <p class="muted">{{ selectedContract.contract_no }} · {{ contractTypeLabel(selectedContract.contract_type) }} · {{ selectedContract.project_name }}</p>
@@ -12596,7 +12759,7 @@ onMounted(() => {
                 <div v-else class="contract-detail-stage-list">
                   <div class="contract-detail-stage-head"><span>阶段</span><span>计划日期</span><span>计划含税金额</span><span>已{{ selectedContract.contract_type === 'INCOME' ? '收' : '付' }}</span><span>未{{ selectedContract.contract_type === 'INCOME' ? '收' : '付' }}</span><span>结算率</span><span>{{ selectedContract.contract_type === 'INCOME' ? '收款' : '付款' }}单</span><span>状态</span><span>操作</span></div>
                   <div v-for="stage in contractDetailStages" :key="stage.id" class="contract-detail-stage-row">
-                    <div><strong>{{ stage.name }}</strong><small>第 {{ stage.sort_order + 1 }} 阶段 · 提前 {{ stage.remind_days_before || 0 }} 天提醒</small></div>
+                    <div><strong>{{ stage.name }}</strong><small>第 {{ stage.sort_order + 1 }} 阶段 · 提前 {{ stage.remind_days_before || 0 }} 天提醒</small><template v-if="selectedContract.contract_type === 'EXPENSE'"><small>付款申请：{{ stage.payment_applied_at ? formatDateTime(stage.payment_applied_at) : '未填写' }}</small><small>最后审批：{{ stage.latest_approval_completed_at ? formatDateTime(stage.latest_approval_completed_at) : '—' }}</small></template></div>
                     <span class="stage-cell-date">{{ stage.planned_date || '未排期' }}</span>
                     <strong class="stage-cell-planned">{{ moneyText(stage.amount) }}</strong>
                     <span class="stage-cell-settled">{{ moneyText(stage.settled_amount) }}</span>
@@ -12634,7 +12797,7 @@ onMounted(() => {
               <div class="form-grid">
                 <label>合同编号<input v-model.trim="contractForm.contract_no" placeholder="例如：合同编号-2026-001" /></label>
                 <label>合同名称<input v-model.trim="contractForm.name" placeholder="请输入合同名称" /></label>
-                <label>所属项目<select v-model.number="contractForm.project_id"><option :value="0" disabled>请选择项目</option><option v-for="item in managedProjects" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
+                <div class="contract-project-field"><label>所属项目<select v-model.number="contractForm.project_id"><option :value="0" disabled>{{ contractProjectsLoading && !contractProjectOptions.length ? '正在加载项目…' : '请选择项目' }}</option><option v-for="item in contractProjectOptions" :key="item.id" :value="item.id">{{ item.name }}</option></select></label><button v-if="contractProjectsError" type="button" class="text-button" @click="refreshContractProjectOptions">项目加载失败，重新加载</button></div>
                 <label>合同类型<select v-model="contractForm.contract_type"><option value="INCOME">收入合同</option><option value="EXPENSE">支出合同</option></select></label>
                 <label>往来单位类型<select v-model="contractForm.counterparty_type" @change="contractForm.counterparty_id = 0"><option value="CUSTOMER">客户</option><option value="SUPPLIER">供应商</option></select></label>
                 <label>往来单位<select v-model.number="contractForm.counterparty_id"><option :value="0" disabled>请选择往来单位</option><option v-for="item in contractForm.counterparty_type === 'CUSTOMER' ? customers : suppliers" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
@@ -12670,7 +12833,7 @@ onMounted(() => {
           <div v-if="stageFormOpen" class="modal-backdrop">
             <section class="modal-card v3-modal stage-form-modal" role="dialog" aria-modal="true">
               <div class="modal-head"><div><div class="eyebrow">合同阶段表单</div><h2>{{ editingStageId ? '编辑合同阶段' : '新增合同阶段' }}</h2></div><button class="modal-close" aria-label="关闭弹窗" @click="stageFormOpen = false">×</button></div>
-              <div class="form-grid"><label>阶段名称<input v-model.trim="stageForm.name" placeholder="如 设备到货款" /></label><label>阶段含税金额<input v-model.number="stageForm.amount" type="number" min="0" step="0.01" @input="syncTaxFields(stageForm)" /></label><label>税率<select v-model.number="stageForm.tax_rate" @change="syncTaxFields(stageForm)"><option v-for="item in taxRateOptions" :key="item.value" :value="item.value">{{ item.label }}</option></select></label><label>阶段未税金额<input v-model.number="stageForm.amount_without_tax" type="number" min="0" step="0.01" @input="syncTaxFields(stageForm, 'net')" /></label><label>税额<input :value="moneyText(stageForm.tax_amount)" disabled /></label><label>计划日期<input v-model="stageForm.planned_date" type="date" /></label><label>提前提醒<input v-model.number="stageForm.remind_days_before" type="number" min="0" max="365" /></label><label>排序<input v-model.number="stageForm.sort_order" type="number" min="0" /></label><label class="checkbox-field"><input v-model="stageForm.reminder_paused" type="checkbox" /> 暂停提醒</label></div>
+              <div class="form-grid"><label>阶段名称<input v-model.trim="stageForm.name" placeholder="如 设备到货款" /></label><label>阶段含税金额<input v-model.number="stageForm.amount" type="number" min="0" step="0.01" @input="syncTaxFields(stageForm)" /></label><label>税率<select v-model.number="stageForm.tax_rate" @change="syncTaxFields(stageForm)"><option v-for="item in taxRateOptions" :key="item.value" :value="item.value">{{ item.label }}</option></select></label><label>阶段未税金额<input v-model.number="stageForm.amount_without_tax" type="number" min="0" step="0.01" @input="syncTaxFields(stageForm, 'net')" /></label><label>税额<input :value="moneyText(stageForm.tax_amount)" disabled /></label><label>计划日期<input v-model="stageForm.planned_date" type="date" /></label><label v-if="stageContractIsExpense">付款申请时间<input v-model="stageForm.payment_applied_at" type="datetime-local" /></label><label>提前提醒<input v-model.number="stageForm.remind_days_before" type="number" min="0" max="365" /></label><label>排序<input v-model.number="stageForm.sort_order" type="number" min="0" /></label><label class="checkbox-field"><input v-model="stageForm.reminder_paused" type="checkbox" /> 暂停提醒</label></div>
               <div class="form-footer"><button class="secondary" @click="stageFormOpen = false">取消</button><button class="primary" @click="saveStage">保存阶段</button></div>
             </section>
           </div>
@@ -13260,6 +13423,74 @@ onMounted(() => {
               </div>
             </section>
           </div>
+        </section>
+
+        <section v-else-if="page === 'expenseContractAnalysis'" class="page-view v3-ops-page expense-analysis-page">
+          <div class="page-head"><div><div class="eyebrow">项目合同 · 支出</div><h1>支出合同经营分析</h1><p class="muted">{{ expenseAnalysisSupplier ? expenseAnalysisSupplierOptions.find((item) => item.id === expenseAnalysisSupplier)?.name || '供应商' : '全部可见项目' }}</p></div><div class="actions"><button class="secondary" :disabled="!visibleExpenseAnalysisStages.length" @click="exportExpenseAnalysis">导出明细</button><button class="secondary" @click="refreshExpenseContractAnalysis">刷新</button></div></div>
+          <section class="expense-analysis-filters"><label>供应商<select v-model.number="expenseAnalysisSupplier" @change="expenseAnalysisContract = 0; refreshExpenseContractAnalysis()"><option :value="0">全部供应商</option><option v-for="item in expenseAnalysisSupplierOptions" :key="item.id" :value="item.id">{{ item.name }}</option></select></label><label>项目<select v-model.number="expenseAnalysisProject" @change="expenseAnalysisContract = 0; refreshExpenseContractAnalysis()"><option :value="0">全部项目</option><option v-for="item in expenseAnalysisProjectOptions" :key="item.id" :value="item.id">{{ item.name }}</option></select></label><label>合同状态<select v-model="expenseAnalysisStatus" @change="expenseAnalysisContract = 0; refreshExpenseContractAnalysis()"><option value="">全部有效</option><option value="ACTIVE">执行中</option><option value="COMPLETED">已完成</option><option value="DRAFT">草稿</option><option value="TERMINATED">已终止</option></select></label><label>合同名称或编号<input v-model.trim="expenseAnalysisKeyword" type="search" placeholder="搜索合同" @keyup.enter="refreshExpenseContractAnalysis" /></label><button class="primary" @click="refreshExpenseContractAnalysis">查询</button><button class="secondary" @click="resetExpenseContractAnalysis">重置</button></section>
+          <div v-if="expenseAnalysisLoading" class="empty">正在汇总支出合同…</div>
+          <div v-else-if="expenseAnalysisError" class="empty error-state"><strong>加载失败</strong><span>{{ expenseAnalysisError }}</span><button class="secondary" @click="refreshExpenseContractAnalysis">重试</button></div>
+          <template v-else-if="expenseAnalysis">
+            <section class="expense-analysis-metrics"><div><span>支出合同</span><strong>{{ expenseAnalysis.summary.contract_count }} <small>份</small></strong><small>{{ expenseAnalysis.summary.supplier_count }} 家供应商</small></div><div><span>合同总额</span><strong>{{ moneyText(expenseAnalysis.summary.contract_amount) }}</strong><small v-if="expenseAnalysis.summary.supplier_share !== null">占当前公司范围 {{ expenseAnalysis.summary.supplier_share }}%</small></div><div><span>阶段应付</span><strong>{{ moneyText(expenseAnalysis.summary.stage_amount) }}</strong></div><div><span>已付金额</span><strong>{{ moneyText(expenseAnalysis.summary.paid_amount) }}</strong><small>支付率 {{ expenseAnalysis.summary.payment_rate ?? 0 }}%</small></div><div><span>审批中金额</span><strong>{{ moneyText(expenseAnalysis.summary.pending_amount) }}</strong></div><div><span>待付余额</span><strong>{{ moneyText(expenseAnalysis.summary.remaining_amount) }}</strong><small>含审批中金额</small></div></section>
+            <div v-if="expenseAnalysis.summary.missing_planned_date_count" class="expense-analysis-notice">{{ expenseAnalysis.summary.stage_count }} 个付款阶段中，{{ expenseAnalysis.summary.missing_planned_date_count }} 个未填写计划付款日。逾期和未来 30 天应付金额暂不计算。</div>
+            <section v-else class="expense-analysis-due"><span>逾期待付 <strong>{{ moneyText(expenseAnalysis.summary.overdue_amount) }}</strong></span><span>未来 30 天应付 <strong>{{ moneyText(expenseAnalysis.summary.upcoming_amount) }}</strong></span></section>
+            <section class="expense-analysis-track"><div class="section-head"><h2>阶段资金分布</h2><span>以阶段应付金额为基数</span></div><div class="expense-analysis-rail"><span class="paid" :style="{ width: `${Math.min(100, expenseAnalysis.summary.paid_amount / (expenseAnalysis.summary.stage_amount || 1) * 100)}%` }"></span><span class="pending" :style="{ width: `${Math.min(100, expenseAnalysis.summary.pending_amount / (expenseAnalysis.summary.stage_amount || 1) * 100)}%` }"></span></div><div class="expense-analysis-legend"><span>已付 {{ moneyText(expenseAnalysis.summary.paid_amount) }}</span><span>审批中 {{ moneyText(expenseAnalysis.summary.pending_amount) }}</span><span>尚未覆盖 {{ moneyText(Math.max(expenseAnalysis.summary.stage_amount - expenseAnalysis.summary.paid_amount - expenseAnalysis.summary.pending_amount, 0)) }}</span></div></section>
+            <section class="expense-analysis-insights"><div><div class="section-head"><h2>经营关注</h2></div><div class="expense-analysis-risks"><button :class="{ active: expenseAnalysisIssue === 'missing' }" @click="expenseAnalysisIssue = expenseAnalysisIssue === 'missing' ? '' : 'missing'"><span>缺少计划付款日</span><strong>{{ expenseAnalysis.summary.missing_planned_date_count }} 个阶段</strong></button><button :class="{ active: expenseAnalysisIssue === 'pending' }" @click="expenseAnalysisIssue = expenseAnalysisIssue === 'pending' ? '' : 'pending'"><span>审批中付款</span><strong>{{ expenseAnalysis.summary.pending_payment_count }} 笔</strong></button><button :class="{ active: expenseAnalysisIssue === 'overpaid' }" @click="expenseAnalysisIssue = expenseAnalysisIssue === 'overpaid' ? '' : 'overpaid'"><span>阶段超额付款</span><strong>{{ expenseAnalysis.summary.overpaid_stage_count }} 个</strong></button><div><span>阶段金额与合同不一致</span><strong>{{ expenseAnalysis.summary.mismatched_contract_count }} 份合同</strong></div></div></div><div><div class="section-head"><h2>近 6 月申请与支付</h2></div><div class="expense-analysis-trend"><div v-for="item in expenseAnalysis.trend" :key="item.month"><small>{{ item.month.slice(5) }}月</small><span class="expense-analysis-trend-bars"><i class="applied" :style="{ height: `${Math.max(3, item.applied_amount / Math.max(...expenseAnalysis.trend.map((row) => Math.max(row.applied_amount, row.paid_amount, 1))) * 100)}%` }"></i><i class="paid" :style="{ height: `${Math.max(3, item.paid_amount / Math.max(...expenseAnalysis.trend.map((row) => Math.max(row.applied_amount, row.paid_amount, 1))) * 100)}%` }"></i></span><span>{{ moneyText(item.applied_amount) }}<small>申请</small></span><span>{{ moneyText(item.paid_amount) }}<small>已付</small></span></div></div></div></section>
+            <section class="expense-analysis-efficiency"><span>已完成付款审批 <strong>{{ expenseAnalysis.approval_efficiency.completed_count }} 笔</strong></span><span>审批中 <strong>{{ expenseAnalysis.summary.pending_payment_count }} 笔</strong></span><span>审批时长中位数 <strong>{{ expenseAnalysis.approval_efficiency.median_hours === null ? '—' : `${expenseAnalysis.approval_efficiency.median_hours} 小时` }}</strong></span><span>P90 <strong>{{ expenseAnalysis.approval_efficiency.p90_hours === null ? '—' : `${expenseAnalysis.approval_efficiency.p90_hours} 小时` }}</strong></span></section>
+            <section v-if="!expenseAnalysisSupplier && expenseAnalysis.suppliers.length" class="expense-analysis-suppliers"><div class="section-head"><h2>供应商分布</h2><span>按合同额排序</span></div><div class="expense-analysis-supplier-list"><button v-for="item in expenseAnalysis.suppliers" :key="item.id" @click="expenseAnalysisSupplier = item.id; expenseAnalysisContract = 0; refreshExpenseContractAnalysis()"><strong>{{ item.name }}</strong><span>{{ item.contract_count }} 份 · {{ moneyText(item.contract_amount) }}</span><small>已付 {{ moneyText(item.paid_amount) }}</small></button></div></section>
+            <section class="expense-analysis-detail expense-analysis-contracts">
+              <div class="section-head"><h2>合同汇总</h2><span>{{ expenseAnalysisContractRows.length }} 份</span></div>
+              <div v-if="expenseAnalysisContractRows.length" class="table-wrap">
+                <table class="v3-ops-table">
+                  <thead><tr><th>合同</th><th>供应商 / 项目</th><th>合同额</th><th>已付</th><th>审批中</th><th>未付</th><th>当前阶段待付</th><th>阶段配置</th></tr></thead>
+                  <tbody>
+                    <tr v-for="item in expenseAnalysisContractRows" :key="item.id">
+                      <td><button class="text-button" @click="openExpenseAnalysisContract(item.id)">{{ item.name }}</button><small>{{ item.contract_no }}</small></td>
+                      <td>{{ item.supplier_name }}<small>{{ item.project_name }}</small></td>
+                      <td>{{ moneyText(item.amount) }}</td>
+                      <td>{{ moneyText(item.paid_amount) }}</td>
+                      <td>{{ moneyText(item.pending_amount) }}</td>
+                      <td>{{ moneyText(item.remaining_amount) }}</td>
+                      <td><strong v-if="item.currentStage">{{ moneyText(item.currentStage.remaining_amount) }}</strong><span v-else>—</span><small>{{ item.currentStage?.name || (item.stages.length ? '阶段已付清' : '未配置阶段') }}</small></td>
+                      <td><span :class="{ 'warning-number': Math.abs(item.stage_amount - item.amount) > 0.01 }">{{ moneyText(item.stage_amount) }}</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section class="expense-analysis-detail">
+              <div class="section-head"><div><h2>合同与阶段明细</h2><span>显示 {{ visibleExpenseAnalysisContractGroups.length }} 份合同、{{ visibleExpenseAnalysisStages.length }} / {{ expenseAnalysis.stages.length }} 个阶段</span></div><div class="expense-analysis-detail-filters"><label>合同<select v-model.number="expenseAnalysisContract"><option :value="0">全部合同</option><option v-for="item in expenseAnalysis.contracts" :key="item.id" :value="item.id">{{ item.name }}</option></select></label><label>数据问题<select v-model="expenseAnalysisIssue"><option value="">全部阶段</option><option value="missing">缺少计划日期</option><option value="pending">审批中付款</option><option value="overpaid">阶段超额付款</option></select></label></div></div>
+              <div v-if="!expenseAnalysis.contracts.length" class="empty">当前范围暂无支出合同</div>
+              <div v-else-if="!visibleExpenseAnalysisContractGroups.length" class="empty">当前条件下暂无合同或阶段</div>
+              <div v-else class="table-wrap">
+                <table class="v3-ops-table expense-analysis-stage-table">
+                  <thead><tr><th>合同阶段</th><th>阶段金额</th><th>计划付款日</th><th>付款申请时间</th><th>最后审批完成时间</th><th>状态</th><th>已付</th><th>审批中</th><th>待付</th></tr></thead>
+                  <tbody v-for="contract in visibleExpenseAnalysisContractGroups" :key="contract.id">
+                    <tr class="expense-analysis-contract-group">
+                      <th colspan="9" scope="rowgroup">
+                        <div class="expense-analysis-contract-heading">
+                          <div><button class="text-button" @click="openExpenseAnalysisContract(contract.id)">{{ contract.name }}</button><small>{{ contract.contract_no }} · {{ contract.supplier_name }} · {{ contract.project_name }}</small></div>
+                          <div class="expense-analysis-contract-totals"><span>合同额 {{ moneyText(contract.amount) }}</span><span>待付 {{ moneyText(contract.remaining_amount) }}</span><span>{{ contract.visibleStages.length }} 个阶段</span></div>
+                        </div>
+                      </th>
+                    </tr>
+                    <tr v-for="stage in contract.visibleStages" :key="stage.id">
+                      <td><strong>{{ stage.name }}</strong><small>{{ stage.payment_count }} 笔付款</small></td>
+                      <td>{{ moneyText(stage.amount) }}</td>
+                      <td>{{ stage.planned_date || '未填写' }}</td>
+                      <td>{{ stage.payment_applied_at ? formatDateTime(stage.payment_applied_at) : '未填写' }}</td>
+                      <td>{{ stage.latest_approval_completed_at ? formatDateTime(stage.latest_approval_completed_at) : '—' }}</td>
+                      <td><span class="tag" :class="stage.pending_amount > 0 ? 'warning' : stage.remaining_amount === 0 ? 'success' : 'neutral'">{{ stage.pending_amount > 0 ? '审批中' : stage.remaining_amount === 0 ? '已付清' : stage.paid_amount > 0 ? '部分已付' : '未申请' }}</span></td>
+                      <td>{{ moneyText(stage.paid_amount) }}</td>
+                      <td>{{ moneyText(stage.pending_amount) }}</td>
+                      <td>{{ moneyText(stage.remaining_amount) }}</td>
+                    </tr>
+                    <tr v-if="!contract.visibleStages.length"><td colspan="9" class="expense-analysis-no-stages">尚未配置付款阶段</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </template>
         </section>
 
         <section v-else-if="page === 'businessAnalysis'" class="page-view v3-ops-page">

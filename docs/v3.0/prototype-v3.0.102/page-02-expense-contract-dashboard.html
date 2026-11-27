@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>支出合同经营分析 · v3.0.102 原型</title>
+  <style>
+    :root{
+      --primary:#0f766e;--primary-soft:#ccfbf1;--success:#15803d;--success-soft:#dcfce7;--warning:#b45309;--warning-soft:#fef3c7;--error:#b42318;--error-soft:#fee4e2;--info:#2563eb;--info-soft:#dbeafe;
+      --page:#f5f7f8;--surface:#fff;--muted:#eef2f3;--text:#182230;--body:#344054;--sub:#667085;--border:#d0d5dd;--white:#fff;--overlay:rgba(24,34,48,.45);
+      --fs-cap:12px;--fs-sm:14px;--fs-body:16px;--fs-title:20px;--fs-page:24px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s6:24px;--s8:32px;
+      --r1:4px;--r2:8px;--shadow:0 12px 36px rgba(24,34,48,.14);--touch:44px;
+    }
+    *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--page);color:var(--body);font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-size:var(--fs-sm);letter-spacing:0}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid rgba(37,99,235,.22);outline-offset:2px}.shell{min-height:100vh;display:grid;grid-template-columns:220px minmax(0,1fr)}
+    .sidebar{background:var(--surface);border-right:1px solid var(--border);padding:var(--s6) var(--s4);position:sticky;top:0;height:100vh;overflow:auto}.brand{display:flex;align-items:center;gap:var(--s3);font-size:var(--fs-body);font-weight:700;color:var(--text);padding:0 var(--s2) var(--s6)}.mark{width:32px;height:32px;border-radius:var(--r2);background:var(--primary);color:var(--white);display:grid;place-items:center}.nav-label{font-size:var(--fs-cap);color:var(--sub);padding:var(--s4) var(--s3) var(--s2);font-weight:600}.nav{display:grid;gap:var(--s1)}.nav a{min-height:var(--touch);display:flex;align-items:center;padding:0 var(--s3);border-radius:var(--r1);color:var(--sub);text-decoration:none}.nav a.active{background:var(--primary-soft);color:var(--primary);font-weight:600}.content{min-width:0}.top{height:64px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 var(--s6);position:sticky;top:0;z-index:3}.crumb{color:var(--sub)}.user{display:flex;align-items:center;gap:var(--s2);color:var(--body)}.avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--muted);color:var(--primary);font-weight:700}.stage{padding:var(--s6);max-width:1500px;margin:auto}
+    .statebar{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;margin-bottom:var(--s4)}.statebar b{margin-right:auto;color:var(--text)}.statebar button{min-height:36px;padding:0 var(--s3);border:1px solid var(--border);background:var(--surface);color:var(--sub);border-radius:var(--r1)}.statebar button.on{background:var(--primary);border-color:var(--primary);color:var(--white)}
+    .pagehead{display:flex;align-items:end;justify-content:space-between;gap:var(--s4);margin-bottom:var(--s6)}h1{font-size:var(--fs-page);color:var(--text);margin:0 0 var(--s1)}h2{font-size:var(--fs-body);color:var(--text);margin:0}.desc{color:var(--sub);font-size:var(--fs-cap)}.actions{display:flex;gap:var(--s3)}.btn{min-height:var(--touch);padding:0 var(--s4);border:1px solid var(--border);border-radius:var(--r2);background:var(--surface);color:var(--body);font-weight:600}.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--white)}.btn.text{border:0;background:transparent;color:var(--primary);padding:0 var(--s2)}.btn:disabled{cursor:not-allowed;color:var(--sub);background:var(--muted)}
+    .filterband{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:var(--s4);display:grid;grid-template-columns:repeat(5,minmax(140px,1fr)) auto;gap:var(--s3);align-items:end;margin-bottom:var(--s4)}label{display:grid;gap:var(--s1);font-size:var(--fs-cap);color:var(--sub)}select,input{height:var(--touch);border:1px solid var(--border);border-radius:var(--r1);padding:0 var(--s3);background:var(--surface);color:var(--body);min-width:0}.filter-actions{display:flex;gap:var(--s2)}.mobile-filters{display:none}
+    .scopebar{display:none;align-items:center;justify-content:space-between;gap:var(--s4);padding:var(--s3) var(--s4);border:1px solid var(--info);background:var(--info-soft);border-radius:var(--r2);color:var(--body);margin-bottom:var(--s4)}.scopebar.on{display:flex}.scopebar strong{color:var(--text)}.scopebar small{display:block;color:var(--sub);margin-top:var(--s1)}
+    .successline{display:none;gap:var(--s2);align-items:center;border:1px solid var(--success);background:var(--success-soft);color:var(--success);padding:var(--s3) var(--s4);border-radius:var(--r2);margin-bottom:var(--s4)}.successline.on{display:flex}
+    .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--border);border-radius:var(--r2);background:var(--surface);overflow:hidden;margin-bottom:var(--s4)}.kpi{padding:var(--s4);border-right:1px solid var(--border);min-width:0}.kpi:last-child{border:0}.kpi span{display:block;color:var(--sub);font-size:var(--fs-cap);margin-bottom:var(--s2)}.kpi strong{display:block;color:var(--text);font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}.kpi small{display:block;color:var(--sub);font-size:var(--fs-cap);margin-top:var(--s1)}.kpi.warn strong{color:var(--warning)}
+    .databar{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4);border:1px solid var(--warning);background:var(--warning-soft);border-radius:var(--r2);margin-bottom:var(--s4)}.databar b{color:var(--text)}.databar span{color:var(--body)}.databar .btn{margin-left:auto;white-space:nowrap}
+    .grid2{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.7fr);gap:var(--s4);margin-bottom:var(--s4)}.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:var(--s4);min-width:0}.panelhead{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s3);margin-bottom:var(--s4)}.panelhead p{margin:var(--s1) 0 0;color:var(--sub);font-size:var(--fs-cap)}
+    .moneytrack{height:24px;display:flex;background:var(--muted);border-radius:var(--r1);overflow:hidden;margin:var(--s6) 0 var(--s3)}.moneytrack span{height:100%;min-width:0}.moneytrack .paid{width:25%;background:var(--success)}.moneytrack .pending{width:1%;background:var(--warning)}.moneytrack .open{width:74%;background:var(--muted)}.tracklabels{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s3)}.tracklabels div{border-left:3px solid var(--muted);padding-left:var(--s2)}.tracklabels div:first-child{border-color:var(--success)}.tracklabels div:nth-child(2){border-color:var(--warning)}.tracklabels span{display:block;color:var(--sub);font-size:var(--fs-cap)}.tracklabels strong{display:block;color:var(--text);font-size:var(--fs-sm);margin-top:var(--s1);font-variant-numeric:tabular-nums}
+    .risklist{display:grid;gap:var(--s2)}.riskitem{width:100%;min-height:56px;border:1px solid var(--border);border-radius:var(--r1);background:var(--surface);display:grid;grid-template-columns:1fr auto;gap:var(--s2);align-items:center;padding:var(--s2) var(--s3);text-align:left;color:var(--body)}.riskitem:hover{border-color:var(--primary)}.riskitem strong{display:block;color:var(--text)}.riskitem small{display:block;color:var(--sub);margin-top:var(--s1)}.riskitem b{color:var(--warning);font-variant-numeric:tabular-nums}.riskitem.error b{color:var(--error)}.riskitem.normal b{color:var(--success)}
+    .analytics{display:grid;grid-template-columns:1.2fr .9fr .7fr;gap:var(--s4);margin-bottom:var(--s4)}.trend{height:210px;display:flex;align-items:end;gap:var(--s3);padding-top:var(--s6);border-bottom:1px solid var(--border)}.month{height:100%;flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:var(--s2);min-width:0}.bars{height:150px;width:100%;display:flex;align-items:end;justify-content:center;gap:3px}.bar{width:10px;min-height:2px;border-radius:2px 2px 0 0;background:var(--info)}.bar.paid{background:var(--success)}.month small{font-size:10px;color:var(--sub);white-space:nowrap}.legend{display:flex;gap:var(--s4);font-size:var(--fs-cap);color:var(--sub)}.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--info);margin-right:var(--s1)}.legend span:nth-child(2) i{background:var(--success)}
+    .supplierlist{display:grid;gap:var(--s4)}.supplierrow{display:block;width:100%;border:0;background:transparent;padding:0;text-align:left;color:var(--body)}.supplierrow .line{display:flex;justify-content:space-between;gap:var(--s3);font-size:var(--fs-cap)}.supplierrow .line strong{min-width:0;color:var(--text);font-size:var(--fs-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rail{display:block;height:8px;background:var(--muted);border-radius:var(--r1);margin-top:var(--s1);overflow:hidden}.rail i{display:block;height:100%;background:var(--primary);border-radius:var(--r1)}
+    .efficiency{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--border);border-left:1px solid var(--border)}.efficiency div{padding:var(--s3);border-right:1px solid var(--border);border-bottom:1px solid var(--border)}.efficiency span{display:block;color:var(--sub);font-size:var(--fs-cap)}.efficiency strong{display:block;color:var(--text);font-size:var(--fs-body);margin-top:var(--s1);font-variant-numeric:tabular-nums}.efficiency .wide{grid-column:1/-1}.efficiency .wide strong{color:var(--warning)}
+    .tablebox{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden}.tablehead{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);padding:var(--s4);border-bottom:1px solid var(--border)}.tablehead p{margin:var(--s1) 0 0;color:var(--sub);font-size:var(--fs-cap)}.tabletools{display:flex;align-items:center;gap:var(--s2)}.activefilter{display:none;min-height:32px;align-items:center;padding:0 var(--s2);background:var(--primary-soft);color:var(--primary);border-radius:var(--r1);font-size:var(--fs-cap)}.activefilter.on{display:inline-flex}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;min-width:1140px}th,td{text-align:left;padding:var(--s3);border-bottom:1px solid var(--border);vertical-align:middle}th{font-size:var(--fs-cap);color:var(--sub);background:var(--page);font-weight:600;white-space:nowrap}td{font-size:var(--fs-cap)}td strong{display:block;color:var(--text);font-size:var(--fs-sm);max-width:240px}td small{display:block;color:var(--sub);margin-top:var(--s1);max-width:240px}.num{font-variant-numeric:tabular-nums;white-space:nowrap}.tag{display:inline-flex;align-items:center;min-height:24px;padding:0 var(--s2);border-radius:var(--r1);font-size:var(--fs-cap);font-weight:600;background:var(--muted);color:var(--sub);white-space:nowrap}.tag.success{background:var(--success-soft);color:var(--success)}.tag.warn{background:var(--warning-soft);color:var(--warning)}.tag.error{background:var(--error-soft);color:var(--error)}.link{border:0;background:transparent;color:var(--primary);padding:var(--s2);min-height:var(--touch)}.detailrow{display:none;background:var(--page)}.detailrow.on{display:table-row}.paymenthistory{display:flex;gap:var(--s6);align-items:center;padding:var(--s3)}.paymenthistory span{color:var(--sub)}.paymenthistory b{color:var(--text)}.no-rows{padding:var(--s6);text-align:center;color:var(--sub)}
+    .stateview{display:none}.stateview.on{display:block}.placeholder{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:100px var(--s6);text-align:center}.placeholder b{display:block;color:var(--text);font-size:var(--fs-body);margin-bottom:var(--s2)}.placeholder span{color:var(--sub)}.placeholder .btn{margin-top:var(--s4)}.skeleton{background:var(--muted);border-radius:var(--r1);height:56px;margin-bottom:var(--s3)}.skeleton.hero{height:140px}.toast{position:fixed;left:50%;bottom:var(--s6);transform:translateX(-50%);background:var(--text);color:var(--white);padding:var(--s3) var(--s4);border-radius:var(--r1);display:none;z-index:8}.toast.on{display:block}
+    @media(max-width:1180px){.filterband{grid-template-columns:repeat(3,1fr)}.kpis{grid-template-columns:repeat(3,1fr)}.kpi:nth-child(3){border-right:0}.kpi:nth-child(-n+3){border-bottom:1px solid var(--border)}.analytics{grid-template-columns:1fr 1fr}.analytics .panel:first-child{grid-column:1/-1}}
+    @media(max-width:760px){.shell{display:block}.sidebar{display:none}.top{padding:0 var(--s4)}.top .user{display:none}.stage{padding:var(--s4)}.pagehead{align-items:flex-start}.pagehead .actions{display:none}.filterband{grid-template-columns:1fr}.filterband label:not(:nth-child(2)){display:none}.filterband.expanded label{display:grid}.mobile-filters{display:block;width:100%}.scopebar{align-items:flex-start}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}.kpi{padding:var(--s3);border-bottom:1px solid var(--border)}.kpi:nth-child(odd){border-right:1px solid var(--border)}.kpi:nth-child(even){border-right:0}.kpi strong{font-size:var(--fs-sm);white-space:normal;overflow-wrap:anywhere}.databar{align-items:flex-start;flex-wrap:wrap}.databar span,.databar .btn{width:100%;margin-left:0}.grid2,.analytics{grid-template-columns:1fr}.analytics .panel:first-child{grid-column:auto}.panelhead{display:grid;grid-template-columns:minmax(0,1fr)}.panelhead>span,.panelhead>.legend{justify-self:start}.tracklabels{grid-template-columns:1fr}.statebar b{width:100%;margin:0}.tablehead{align-items:flex-start}.tabletools .btn{display:none}.scroll{overflow:visible}table{min-width:0}table,thead,tbody,tr,td{display:block}thead{display:none}tr{padding:var(--s3) var(--s4);border-bottom:1px solid var(--border)}td{border:0;padding:var(--s1) 0;display:grid;grid-template-columns:112px minmax(0,1fr);gap:var(--s3);overflow-wrap:anywhere}td:before{content:attr(data-label);color:var(--sub);font-size:var(--fs-cap)}td:first-child{display:block}.detailrow.on{display:block}.detailrow td{display:block}.paymenthistory{display:grid;gap:var(--s2)}.trend{gap:var(--s2)}}
+  </style>
+</head>
+<body>
+<div class="shell"><aside class="sidebar"><div class="brand"><span class="mark">新</span><span>综合项目管理系统</span></div><div class="nav-label">项目管理</div><nav class="nav"><a>项目管理</a><a>项目合同</a><a>合同收款</a><a>合同付款</a><a class="active">支出合同经营分析</a><a>付款计划</a><a>回款台账</a><a>经营分析</a><a>项目费用</a></nav><div class="nav-label">其他</div><nav class="nav"><a href="index.html">返回原型总览</a></nav></aside>
+<div class="content"><header class="top"><span class="crumb">项目管理 / 支出合同经营分析</span><div class="user"><span class="avatar">管</span><span>系统管理员</span></div></header>
+<main class="stage">
+  <div class="statebar"><b>原型状态</b><button class="on" data-state="default">默认</button><button data-state="loading">加载</button><button data-state="empty">空</button><button data-state="error">错误</button><button data-state="success">成功</button></div>
+
+  <section class="stateview on" data-view="default">
+    <div class="successline" id="successLine">✓ 导出任务已生成，文件包含经营汇总和阶段明细</div>
+    <div class="pagehead"><div><h1>支出合同经营分析</h1><span class="desc">原型演示数据 · 参照 2026-11-13 公司汇总量级</span></div><div class="actions"><button class="btn" onclick="exportView()">导出当前结果</button><button class="btn primary" onclick="applyFilters();showToast('查询条件已应用')">刷新数据</button></div></div>
+    <div class="filterband">
+      <label>合同范围<select><option>全部有效合同</option><option>本年签订</option><option>自定义签订日期</option></select></label>
+      <label>供应商<select id="supplierSelect" onchange="applySupplier(this.value)"><option value="all">全部供应商</option><option value="xinsong">沈阳新松机器人自动化股份有限公司</option><option value="xingfei">四川鑫飞测控技术有限公司</option><option value="chongqing">重庆大学</option><option value="baian">四川拜安科技有限公司</option></select></label>
+      <button class="btn mobile-filters" type="button" id="moreFilters" aria-expanded="false" onclick="toggleMoreFilters()">更多筛选</button>
+      <label>项目/部门<select><option>全部项目与部门</option><option>机器人产品中心</option><option>技术研发中心</option></select></label>
+      <label>合同状态<select><option>生效中</option><option>全部状态</option><option>草稿</option><option>已完成</option></select></label>
+      <label>数据问题<select id="issueSelect" onchange="applyFilters()"><option>全部</option><option>缺少计划日期</option><option>审批中付款</option><option>金额不一致</option><option>超额付款</option></select></label>
+      <div class="filter-actions"><button class="btn primary" onclick="applyFilters();showToast('已按当前条件查询')">查询</button><button class="btn" onclick="resetFilters()">重置</button></div>
+    </div>
+    <div class="scopebar" id="scopeBar"><div><strong id="scopeName">供应商</strong><small id="scopeMeta">当前供应商经营视图</small></div><button class="btn text" onclick="applySupplier('all')">清除供应商</button></div>
+    <div class="kpis">
+      <div class="kpi"><span>支出合同</span><strong id="kpiContracts">20 份</strong><small id="kpiSuppliers">11 家供应商</small></div>
+      <div class="kpi"><span>合同总额</span><strong id="kpiTotal">¥45,856,837.95</strong><small id="kpiShare">当前公司范围</small></div>
+      <div class="kpi"><span>已付金额</span><strong id="kpiPaid">¥11,479,317.93</strong><small>已审批且未冲销</small></div>
+      <div class="kpi warn"><span>审批中金额</span><strong id="kpiPending">¥407,100.00</strong><small id="kpiPendingCount">3 笔待费用复核</small></div>
+      <div class="kpi"><span>未付余额</span><strong id="kpiRemaining">¥34,377,520.03</strong><small>含审批中金额</small></div>
+      <div class="kpi"><span>支付完成率</span><strong id="kpiRate">25.0%</strong><small>已付 / 阶段应付</small></div>
+    </div>
+    <div class="databar"><b>计划日期完整度 0%</b><span id="dateCoverageMessage">56 个支出合同阶段均未维护计划付款日，到期类指标暂不计算。</span><button class="btn" onclick="filterIssue('缺少计划日期')">查看待补充阶段</button></div>
+
+    <div class="grid2">
+      <section class="panel"><div class="panelhead"><div><h2>支付资金轨道</h2><p>阶段应付金额在已付、审批中和尚未覆盖之间的分布</p></div><span class="tag" id="trackTotal">阶段应付 ¥45,856,837.96</span></div><div class="moneytrack" id="moneyTrack"><span class="paid"></span><span class="pending"></span><span class="open"></span></div><div class="tracklabels"><div><span>已付</span><strong id="trackPaid">¥11,479,317.93 · 25.0%</strong></div><div><span>审批中</span><strong id="trackPending">¥407,100.00 · 0.9%</strong></div><div><span>尚未申请/未覆盖</span><strong id="trackOpen">¥33,970,420.03 · 74.1%</strong></div></div></section>
+      <section class="panel"><div class="panelhead"><div><h2>经营关注</h2><p>点击后筛选阶段明细</p></div></div><div class="risklist"><button class="riskitem" onclick="filterIssue('缺少计划日期')"><span><strong>缺少计划付款日</strong><small>无法判断逾期和未来 30 天应付</small></span><b id="riskMissing">56 个</b></button><button class="riskitem" onclick="filterIssue('审批中付款')"><span><strong>审批中付款</strong><small>待费用复核</small></span><b id="riskPending">3 笔</b></button><button class="riskitem normal" onclick="filterIssue('超额付款')"><span><strong>付款金额异常</strong><small>已付金额超过合同/阶段金额</small></span><b id="riskOverpaid">0 项</b></button></div></section>
+    </div>
+
+    <div class="analytics">
+      <section class="panel"><div class="panelhead"><div><h2>近 6 月申请与支付趋势</h2><p>交互示意 · 按提交月与审批完成月统计</p></div><div class="legend"><span><i></i>申请</span><span><i></i>已付</span></div></div><div class="trend" id="trendChart">
+        <div class="month"><div class="bars"><i class="bar" style="height:8%"></i><i class="bar paid" style="height:4%"></i></div><small>06月</small></div><div class="month"><div class="bars"><i class="bar" style="height:12%"></i><i class="bar paid" style="height:8%"></i></div><small>07月</small></div><div class="month"><div class="bars"><i class="bar" style="height:20%"></i><i class="bar paid" style="height:15%"></i></div><small>08月</small></div><div class="month"><div class="bars"><i class="bar" style="height:100%"></i><i class="bar paid" style="height:92%"></i></div><small>09月</small></div><div class="month"><div class="bars"><i class="bar" style="height:18%"></i><i class="bar paid" style="height:16%"></i></div><small>10月</small></div><div class="month"><div class="bars"><i class="bar" style="height:22%"></i><i class="bar paid" style="height:9%"></i></div><small>11月</small></div>
+      </div></section>
+      <section class="panel"><div class="panelhead"><div><h2 id="distributionTitle">供应商合同分布</h2><p id="distributionDesc">按合同金额排序，点击进入供应商视图</p></div></div><div class="supplierlist" id="supplierList">
+        <button class="supplierrow" onclick="applySupplier('xinsong')"><span class="line"><strong>沈阳新松机器人自动化股份有限公司</strong><span>93.9%</span></span><span class="rail"><i style="width:93.9%"></i></span></button>
+        <button class="supplierrow" onclick="applySupplier('xingfei')"><span class="line"><strong>四川鑫飞测控技术有限公司</strong><span>1.8%</span></span><span class="rail"><i style="width:18%"></i></span></button>
+        <button class="supplierrow" onclick="applySupplier('chongqing')"><span class="line"><strong>重庆大学</strong><span>1.5%</span></span><span class="rail"><i style="width:15%"></i></span></button>
+        <button class="supplierrow" onclick="applySupplier('baian')"><span class="line"><strong>四川拜安科技有限公司</strong><span>1.0%</span></span><span class="rail"><i style="width:10%"></i></span></button>
+      </div></section>
+      <section class="panel"><div class="panelhead"><div><h2>审批效率</h2><p>已完成付款单自然时长</p></div></div><div class="efficiency"><div><span>中位时长</span><strong id="effMedian">0.1 小时</strong></div><div><span>P90</span><strong id="effP90">0.2 小时</strong></div><div><span>完成笔数</span><strong id="effDone">25 笔</strong></div><div><span>审批中</span><strong id="effPending">3 笔</strong></div><div class="wide"><span>超过 2 个工作日</span><strong id="effSlow">0 笔</strong></div></div></section>
+    </div>
+
+    <section class="tablebox"><div class="tablehead"><div><h2>阶段明细</h2><p id="tableMeta">展示 5 个示例阶段 / 全部 56 个阶段</p></div><div class="tabletools"><span class="activefilter" id="activeFilter"></span><button class="btn" onclick="showToast('原型演示：列设置')">列设置</button></div></div><div class="scroll"><table><thead><tr><th>供应商 / 合同</th><th>阶段</th><th>阶段金额</th><th>计划付款日</th><th>付款申请时间</th><th>最后审批完成时间</th><th>状态</th><th>已付</th><th>审批中</th><th>未付余额</th><th>操作</th></tr></thead><tbody>
+      <tr data-supplier="other" data-issue="缺少计划日期 审批中付款"><td data-label="供应商 / 合同"><strong>沈阳慧筑云科技有限公司</strong><small>机器人调度管理平台视频监控接入模块技术服务</small></td><td data-label="阶段"><strong>第一阶段</strong><small>共 4 笔付款</small></td><td data-label="阶段金额" class="num">¥19,800.00</td><td data-label="计划付款日"><span class="tag warn">待补充</span></td><td data-label="付款申请时间"><strong>2026-11-05 10:28</strong><small>最近一次有效申请</small></td><td data-label="最后审批完成时间"><strong>2026-09-24 11:10</strong><small>上一笔已完成</small></td><td data-label="状态"><span class="tag warn">审批中</span></td><td data-label="已付" class="num">¥0.00</td><td data-label="审批中" class="num">¥19,800.00</td><td data-label="未付余额" class="num">¥19,800.00</td><td data-label="操作"><button class="link" onclick="toggleDetail('history1')">付款历史</button></td></tr>
+      <tr class="detailrow" id="history1"><td colspan="11"><div class="paymenthistory"><b>最近付款单 FK-20261105-0003</b><span>申请 ¥19,800.00</span><span>提交 2026-11-05 10:28</span><span class="tag warn">审批中</span><button class="link" onclick="showToast('原型演示：进入付款单详情')">查看付款单</button></div></td></tr>
+      <tr data-supplier="xinsong" data-issue="缺少计划日期"><td data-label="供应商 / 合同"><strong>沈阳新松机器人自动化股份有限公司</strong><small>机器人产品定作承揽合同</small></td><td data-label="阶段"><strong>第一阶段</strong><small>共 2 笔付款</small></td><td data-label="阶段金额" class="num">¥23,671,400.00</td><td data-label="计划付款日"><span class="tag warn">待补充</span></td><td data-label="付款申请时间"><strong>2026-09-23 14:23</strong></td><td data-label="最后审批完成时间"><strong>2026-09-23 14:33</strong></td><td data-label="状态"><span class="tag">部分付款</span></td><td data-label="已付" class="num">¥2,252,790.00</td><td data-label="审批中" class="num">¥0.00</td><td data-label="未付余额" class="num">¥21,418,610.00</td><td data-label="操作"><button class="link" onclick="location.href='page-01-expense-contract-detail.html'">合同详情</button></td></tr>
+      <tr data-supplier="xingfei" data-issue="缺少计划日期 审批中付款"><td data-label="供应商 / 合同"><strong>四川鑫飞测控技术有限公司</strong><small>机器人测控系统采购合同</small></td><td data-label="阶段"><strong>首付款</strong><small>共 1 笔付款</small></td><td data-label="阶段金额" class="num">¥253,200.00</td><td data-label="计划付款日"><span class="tag warn">待补充</span></td><td data-label="付款申请时间"><strong>2026-11-10 09:12</strong></td><td data-label="最后审批完成时间"><span class="desc">—</span></td><td data-label="状态"><span class="tag warn">审批中</span></td><td data-label="已付" class="num">¥0.00</td><td data-label="审批中" class="num">¥253,200.00</td><td data-label="未付余额" class="num">¥253,200.00</td><td data-label="操作"><button class="link" onclick="showToast('原型演示：进入合同详情')">合同详情</button></td></tr>
+      <tr data-supplier="chongqing" data-issue="缺少计划日期"><td data-label="供应商 / 合同"><strong>重庆大学</strong><small>结构光三维检测技术开发咨询服务采购</small></td><td data-label="阶段"><strong>第一阶段</strong><small>其余 3 个阶段待付款</small></td><td data-label="阶段金额" class="num">¥210,000.00</td><td data-label="计划付款日"><span class="tag warn">待补充</span></td><td data-label="付款申请时间"><strong>2026-09-23 14:29</strong></td><td data-label="最后审批完成时间"><strong>2026-09-23 14:33</strong></td><td data-label="状态"><span class="tag success">已付清</span></td><td data-label="已付" class="num">¥210,000.00</td><td data-label="审批中" class="num">¥0.00</td><td data-label="未付余额" class="num">¥0.00</td><td data-label="操作"><button class="link" onclick="showToast('原型演示：进入合同详情')">合同详情</button></td></tr>
+      <tr data-supplier="baian" data-issue="缺少计划日期 审批中付款"><td data-label="供应商 / 合同"><strong>四川拜安科技有限公司</strong><small>采购合同 · 阶段付款</small></td><td data-label="阶段"><strong>第一阶段</strong><small>共 1 笔付款</small></td><td data-label="阶段金额" class="num">¥134,100.00</td><td data-label="计划付款日"><span class="tag warn">待补充</span></td><td data-label="付款申请时间"><strong>2026-11-05 09:30</strong></td><td data-label="最后审批完成时间"><span class="desc">—</span></td><td data-label="状态"><span class="tag warn">审批中</span></td><td data-label="已付" class="num">¥0.00</td><td data-label="审批中" class="num">¥134,100.00</td><td data-label="未付余额" class="num">¥134,100.00</td><td data-label="操作"><button class="link" onclick="showToast('原型演示：进入合同详情')">合同详情</button></td></tr>
+    </tbody></table></div><div class="no-rows" id="noRows" hidden>当前筛选条件下没有阶段记录</div></section>
+  </section>
+
+  <section class="stateview" data-view="loading"><div class="pagehead"><div><h1>支出合同经营分析</h1><span class="desc">正在加载当前权限范围数据</span></div></div><div class="skeleton"></div><div class="skeleton hero"></div><div class="skeleton hero"></div><div class="skeleton"></div></section>
+  <section class="stateview" data-view="empty"><div class="pagehead"><div><h1>支出合同经营分析</h1></div></div><div class="placeholder"><b>当前范围暂无支出合同</b><span>调整供应商、项目或合同状态筛选后重试。</span><br><button class="btn primary" onclick="setState('default')">重置筛选</button></div></section>
+  <section class="stateview" data-view="error"><div class="pagehead"><div><h1>支出合同经营分析</h1></div></div><div class="placeholder"><b>经营分析加载失败</b><span>筛选条件已保留，请检查网络后重新加载。</span><br><button class="btn primary" onclick="setState('default');showToast('已重新加载')">重新加载</button></div></section>
+</main></div></div><div class="toast" id="toast"></div>
+<script>
+  const supplierData={
+    all:{name:'',contracts:'20 份',suppliers:'11 家供应商',total:'¥45,856,837.95',share:'当前公司范围',paid:'¥11,479,317.93',pending:'¥407,100.00',pendingCount:'3 笔待费用复核',remaining:'¥34,377,520.03',rate:'25.0%',trackTotal:'阶段应付 ¥45,856,837.96',trackPaid:'¥11,479,317.93 · 25.0%',trackPending:'¥407,100.00 · 0.9%',trackOpen:'¥33,970,420.03 · 74.1%',paidWidth:'25%',pendingWidth:'1%',openWidth:'74%'},
+    xinsong:{name:'沈阳新松机器人自动化股份有限公司',contracts:'10 份',suppliers:'单一供应商',total:'¥43,041,400.00',share:'占公司合同额 93.9%',paid:'¥10,970,790.00',pending:'¥0.00',pendingCount:'当前无审批中付款',remaining:'¥32,070,610.00',rate:'25.5%',trackTotal:'阶段应付 ¥43,041,400.00',trackPaid:'¥10,970,790.00 · 25.5%',trackPending:'¥0.00 · 0%',trackOpen:'¥32,070,610.00 · 74.5%',paidWidth:'25.5%',pendingWidth:'0%',openWidth:'74.5%'},
+    xingfei:{name:'四川鑫飞测控技术有限公司',contracts:'1 份',suppliers:'单一供应商',total:'¥844,000.00',share:'占公司合同额 1.8%',paid:'¥0.00',pending:'¥253,200.00',pendingCount:'1 笔待费用复核',remaining:'¥844,000.00',rate:'0.0%',trackTotal:'阶段应付 ¥844,000.00',trackPaid:'¥0.00 · 0%',trackPending:'¥253,200.00 · 30.0%',trackOpen:'¥590,800.00 · 70.0%',paidWidth:'0%',pendingWidth:'30%',openWidth:'70%'},
+    chongqing:{name:'重庆大学',contracts:'1 份',suppliers:'单一供应商',total:'¥700,000.00',share:'占公司合同额 1.5%',paid:'¥210,000.00',pending:'¥0.00',pendingCount:'当前无审批中付款',remaining:'¥490,000.00',rate:'30.0%',trackTotal:'阶段应付 ¥700,000.00',trackPaid:'¥210,000.00 · 30.0%',trackPending:'¥0.00 · 0%',trackOpen:'¥490,000.00 · 70.0%',paidWidth:'30%',pendingWidth:'0%',openWidth:'70%'},
+    baian:{name:'四川拜安科技有限公司',contracts:'1 份',suppliers:'单一供应商',total:'¥447,000.00',share:'占公司合同额 1.0%',paid:'¥0.00',pending:'¥134,100.00',pendingCount:'1 笔待费用复核',remaining:'¥447,000.00',rate:'0.0%',trackTotal:'阶段应付 ¥447,000.00',trackPaid:'¥0.00 · 0%',trackPending:'¥134,100.00 · 30.0%',trackOpen:'¥312,900.00 · 70.0%',paidWidth:'0%',pendingWidth:'30%',openWidth:'70%'}
+  };
+  function setState(state){document.querySelectorAll('.statebar button').forEach(b=>b.classList.toggle('on',b.dataset.state===state));document.querySelectorAll('.stateview').forEach(v=>v.classList.toggle('on',v.dataset.view===(state==='success'?'default':state)));document.getElementById('successLine').classList.toggle('on',state==='success')}
+  document.querySelector('.statebar').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setState(b.dataset.state)});
+  const scopeData={
+    all:{stages:56,pending:3,overpaid:0,trend:[[8,4],[12,8],[20,15],[100,92],[18,16],[22,9]]},
+    xinsong:{stages:34,pending:0,overpaid:0,trend:[[6,4],[12,8],[18,14],[100,92],[16,15],[12,10]]},
+    xingfei:{stages:5,pending:1,overpaid:0,trend:[[0,0],[0,0],[0,0],[0,0],[0,0],[30,0]]},
+    chongqing:{stages:4,pending:0,overpaid:0,trend:[[0,0],[0,0],[0,0],[30,30],[0,0],[0,0]]},
+    baian:{stages:4,pending:1,overpaid:0,trend:[[0,0],[0,0],[0,0],[0,0],[0,0],[30,0]]}
+  };
+  const companyDistribution=document.getElementById('supplierList').innerHTML;
+  const supplierContracts={
+    xinsong:[['机器人产品定作承揽合同','60.8%',60.8],['室内乳胶漆喷涂机器人项目','3.8%',3.8],['其他 8 份合同','35.4%',35.4]],
+    xingfei:[['机器人测控系统采购合同','100%',100]],
+    chongqing:[['结构光三维检测技术开发咨询服务采购','100%',100]],
+    baian:[['采购合同','100%',100]]
+  };
+  function renderDistribution(key){
+    const list=document.getElementById('supplierList');
+    if(key==='all'){list.innerHTML=companyDistribution;return}
+    list.replaceChildren();
+    for(const [name,share,width] of supplierContracts[key]){
+      const row=document.createElement('button');row.className='supplierrow';row.type='button';
+      const line=document.createElement('span');line.className='line';
+      const title=document.createElement('strong');title.textContent=name;
+      const ratio=document.createElement('span');ratio.textContent=share;
+      const rail=document.createElement('span');rail.className='rail';
+      const fill=document.createElement('i');fill.style.width=`${width}%`;
+      line.append(title,ratio);rail.append(fill);row.append(line,rail);
+      row.onclick=()=>key==='xinsong'&&name==='机器人产品定作承揽合同'?location.href='page-01-expense-contract-detail.html':showToast('原型演示：进入合同详情');
+      list.append(row);
+    }
+  }
+  function applyFilters(){
+    const key=document.getElementById('supplierSelect').value;
+    const issue=document.getElementById('issueSelect').value;
+    let visible=0;
+    document.querySelectorAll('tbody tr[data-supplier]').forEach(row=>{
+      row.hidden=(key!=='all'&&row.dataset.supplier!==key)||(issue!=='全部'&&!row.dataset.issue.includes(issue));
+      if(!row.hidden)visible++;
+    });
+    document.querySelectorAll('.detailrow').forEach(row=>row.classList.remove('on'));
+    const badge=document.getElementById('activeFilter');
+    badge.classList.toggle('on',issue!=='全部');badge.textContent=issue==='全部'?'':`当前关注：${issue}`;
+    const total=scopeData[key].stages;
+    document.getElementById('tableMeta').textContent=`展示 ${visible} 个示例阶段 / 当前范围 ${total} 个阶段${visible?'':' · 此条件下无示例行'}`;
+    document.getElementById('noRows').hidden=visible!==0;
+  }
+  function applySupplier(key){
+    const data=supplierData[key]||supplierData.all;
+    const scope=scopeData[key]||scopeData.all;
+    document.getElementById('supplierSelect').value=key;
+    document.getElementById('scopeBar').classList.toggle('on',key!=='all');
+    document.getElementById('scopeName').textContent=data.name;
+    document.getElementById('scopeMeta').textContent=`${data.contracts} · ${data.share}`;
+    const values={kpiContracts:data.contracts,kpiSuppliers:data.suppliers,kpiTotal:data.total,kpiShare:data.share,kpiPaid:data.paid,kpiPending:data.pending,kpiPendingCount:data.pendingCount,kpiRemaining:data.remaining,kpiRate:data.rate,trackTotal:data.trackTotal,trackPaid:data.trackPaid,trackPending:data.trackPending,trackOpen:data.trackOpen,riskMissing:`${scope.stages} 个`,riskPending:`${scope.pending} 笔`,riskOverpaid:`${scope.overpaid} 项`,effPending:`${scope.pending} 笔`};
+    for(const [id,value] of Object.entries(values))document.getElementById(id).textContent=value;
+    document.getElementById('dateCoverageMessage').textContent=`当前范围 ${scope.stages} 个阶段均未维护计划付款日，到期类指标暂不计算。`;
+    const spans=document.querySelectorAll('#moneyTrack span');
+    [data.paidWidth,data.pendingWidth,data.openWidth].forEach((width,index)=>spans[index].style.width=width);
+    document.getElementById('distributionTitle').textContent=key==='all'?'供应商合同分布':'该供应商合同分布';
+    document.getElementById('distributionDesc').textContent=key==='all'?'按合同金额排序，点击进入供应商视图':'按合同金额查看构成';
+    renderDistribution(key);
+    document.querySelectorAll('#trendChart .month').forEach((month,index)=>{
+      const bars=month.querySelectorAll('.bar');
+      bars[0].style.height=`${scope.trend[index][0]}%`;
+      bars[1].style.height=`${scope.trend[index][1]}%`;
+    });
+    document.getElementById('effMedian').textContent=key==='all'?'0.1 小时':'—';
+    document.getElementById('effP90').textContent=key==='all'?'0.2 小时':'—';
+    document.getElementById('effDone').textContent=key==='all'?'25 笔':'查看付款明细';
+    document.getElementById('effSlow').textContent=key==='all'?'0 笔':'—';
+    applyFilters();
+    showToast(key==='all'?'已切换为公司整体视图':`已筛选：${data.name}`);
+  }
+  function resetFilters(){document.getElementById('issueSelect').value='全部';applySupplier('all')}
+  function toggleMoreFilters(){const panel=document.querySelector('.filterband');const expanded=panel.classList.toggle('expanded');const button=document.getElementById('moreFilters');button.setAttribute('aria-expanded',String(expanded));button.textContent=expanded?'收起筛选':'更多筛选'}
+  function filterIssue(issue){
+    document.getElementById('issueSelect').value=issue;
+    applyFilters();
+    document.querySelector('.tablebox').scrollIntoView({behavior:'smooth',block:'start'});
+    showToast(`已筛选：${issue}`);
+  }
+  function toggleDetail(id){document.getElementById(id).classList.toggle('on')}
+  function exportView(){setState('success');setTimeout(()=>setState('default'),2600)}
+  let timer;function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('on');clearTimeout(timer);timer=setTimeout(()=>t.classList.remove('on'),1800)}
+  applyFilters();
+</script>
+</body></html>

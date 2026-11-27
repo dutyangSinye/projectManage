@@ -3,7 +3,7 @@ import tempfile
 import unittest
 import uuid
 from unittest.mock import patch
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,7 +18,7 @@ from sqlalchemy import func, inspect, select
 from app.db.session import SessionLocal, engine
 from fastapi import HTTPException
 
-from app.db.models import AdminPermission, ApprovalPosition, ApprovalPositionMember, ApprovalTask, ConfigOption, Department, Notification, NotificationPolicy, Payment, Project, ProjectBudgetItem, ProjectCostEntry, ProjectExpense, ProjectExpenseAttachment, ProjectExpensePayment, ProjectLedgerEntry, Role, RoleDataScope, RolePermission, SystemNotification, User, UserRole, UserRoleScope, WorkCalendarDay, WorkflowTask, Worklog
+from app.db.models import AdminPermission, ApprovalPosition, ApprovalPositionMember, ApprovalTask, AuditLog, ConfigOption, Contract, Department, Notification, NotificationPolicy, Payment, Project, ProjectBudgetItem, ProjectCostEntry, ProjectExpense, ProjectExpenseAttachment, ProjectExpensePayment, ProjectLedgerEntry, Role, RoleDataScope, RolePermission, SystemNotification, User, UserRole, UserRoleScope, WorkCalendarDay, WorkflowTask, Worklog
 from app.main import (
     activate_contract,
     approve_payment,
@@ -28,6 +28,7 @@ from app.main import (
     convert_pre_approval_worklogs_to_management,
     create_contract,
     create_contract_stage,
+    expense_contract_analysis,
     create_payment,
     create_receipt,
     create_supplier,
@@ -76,6 +77,7 @@ from app.main import (
     update_role_permissions,
     update_notification_policies,
     update_project,
+    update_contract_stage,
     update_payment,
     update_market_department,
     withdraw_worklog,
@@ -86,7 +88,7 @@ from app.main import (
     upgrade_schema,
     workbench_overview,
 )
-from app.schemas import ApprovalAction, CashRejectAction, ContractCreate, ContractStageCreate, DataScopeInput, NotificationPolicyBatchItem, NotificationPolicyBatchUpdate, PaymentCreate, PaymentUpdate, ProjectCreate, ProjectCostEntryCreate, ProjectCostReviewAction, ProjectExpenseCreate, ProjectExpensePaymentAction, ProjectUpdate, ReceiptCreate, RoleCreate, RolePermissionInput, RolePermissionsUpdate, SupplierCreate, UserRoleUpdate, WorkCalendarDayUpsert, WorkflowTaskAction, WorklogCreate
+from app.schemas import ApprovalAction, CashRejectAction, ContractCreate, ContractStageCreate, ContractStageUpdate, DataScopeInput, NotificationPolicyBatchItem, NotificationPolicyBatchUpdate, PaymentCreate, PaymentUpdate, ProjectCreate, ProjectCostEntryCreate, ProjectCostReviewAction, ProjectExpenseCreate, ProjectExpensePaymentAction, ProjectUpdate, ReceiptCreate, RoleCreate, RolePermissionInput, RolePermissionsUpdate, SupplierCreate, UserRoleUpdate, WorkCalendarDayUpsert, WorkflowTaskAction, WorklogCreate
 
 
 class V3MigrationIntegrationTest(unittest.TestCase):
@@ -459,6 +461,64 @@ class V3MigrationIntegrationTest(unittest.TestCase):
             db=db,
         )
         return project, contract, stage, payment
+
+    def test_expense_contract_analysis_uses_manual_application_time_and_supplier_scope(self):
+        db = SessionLocal()
+        try:
+            first = self.create_payment_fixture(db, uuid.uuid4().hex[:8])
+            second = self.create_payment_fixture(db, uuid.uuid4().hex[:8], stage_amount=2000, payment_amount=500)
+            applied_at = datetime(2026, 9, 8, 10, 30)
+            updated = update_contract_stage(
+                first[2].id,
+                ContractStageUpdate(name="付款阶段", amount=1000, planned_date=date(2030, 9, 30), payment_applied_at=applied_at),
+                x_demo_user_id=1, db=db,
+            )
+            self.assertEqual(updated.payment_applied_at, applied_at)
+            first_payment = db.get(Payment, first[3].id)
+            first_payment.status = "APPROVED"
+            first_payment.approved_at = datetime(2026, 9, 9, 11, 0)
+            second_payment = db.get(Payment, second[3].id)
+            second_payment.status = "PENDING_REVIEW"
+            db.add(AuditLog(object_type="payment", object_id=first_payment.id, action="REJECT", actor_user_id=1, old_status="PENDING_REVIEW", new_status="REJECTED", created_at=datetime(2026, 9, 10, 12, 0)))
+            db.commit()
+
+            first_result = expense_contract_analysis(supplier_id=first[1].counterparty_id, project_id=None, keyword=None, x_demo_user_id=1, db=db)
+            first_row = next(item for item in first_result["stages"] if item["id"] == first[2].id)
+            self.assertEqual(first_row["payment_applied_at"], applied_at)
+            self.assertEqual(first_row["latest_approval_completed_at"], datetime(2026, 9, 10, 12, 0))
+            self.assertEqual(first_row["paid_amount"], 600)
+            self.assertEqual(first_result["summary"]["pending_amount"], 0)
+            self.assertNotIn(second[1].id, [item["id"] for item in first_result["contracts"]])
+
+            second_result = expense_contract_analysis(supplier_id=second[1].counterparty_id, project_id=None, keyword=None, x_demo_user_id=1, db=db)
+            second_row = next(item for item in second_result["stages"] if item["id"] == second[2].id)
+            self.assertIsNone(second_row["payment_applied_at"])
+            self.assertEqual(second_result["summary"]["pending_amount"], 500)
+            self.assertEqual(second_result["summary"]["paid_amount"], sum(item["paid_amount"] for item in second_result["contracts"]))
+
+            cleared = update_contract_stage(
+                first[2].id,
+                ContractStageUpdate(name="付款阶段", amount=1000, planned_date=date(2030, 9, 30), payment_applied_at=None),
+                x_demo_user_id=1, db=db,
+            )
+            self.assertIsNone(cleared.payment_applied_at)
+
+            income_contract = Contract(
+                contract_no=f"CT-INCOME-{uuid.uuid4().hex[:8]}", name="收入合同边界测试",
+                project_id=first[0].id, contract_type="INCOME", counterparty_type="CUSTOMER",
+                counterparty_id=0, counterparty_name="测试客户", amount=100, status="ACTIVE",
+            )
+            db.add(income_contract)
+            db.flush()
+            with self.assertRaises(HTTPException) as context:
+                create_contract_stage(
+                    income_contract.id,
+                    ContractStageCreate(name="不应填写申请时间", amount=100, payment_applied_at=applied_at),
+                    x_demo_user_id=1, db=db,
+                )
+            self.assertEqual(context.exception.detail, "PAYMENT_APPLICATION_TIME_EXPENSE_ONLY")
+        finally:
+            db.close()
 
     def grant_cost_review_position(self, db, user_id: int):
         """把费用复核岗位成员收敛为指定用户，用于验证一级费用复核的授权边界。"""

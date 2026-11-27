@@ -3418,6 +3418,230 @@ textarea:focus {
   }
 }
 
+/* v3.0.101 project management UI polish. */
+.project-members-modal .modal-head,
+.budget-items-modal .modal-head {
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.project-members-modal .modal-close,
+.budget-items-modal .modal-close,
+.organization-picker-modal .modal-close {
+  flex-basis: 36px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  font-size: 22px;
+}
+.project-members-toolbar {
+  grid-template-columns: minmax(260px, 1fr) auto auto;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.project-members-toolbar > input {
+  min-height: 40px;
+}
+.member-history-toggle {
+  flex-direction: row;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid #d8e5e1;
+  border-radius: 6px;
+  background: #f8fbfa;
+  font-weight: 600;
+}
+.member-history-toggle input,
+.organization-user-list input[type="checkbox"],
+.budget-item-table input[type="checkbox"] {
+  flex: 0 0 16px;
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--ui-teal);
+}
+.project-members-toolbar .primary {
+  min-height: 40px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.project-members-modal > .table-wrap {
+  max-height: min(54vh, 520px);
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+}
+.project-members-table {
+  min-width: 780px;
+}
+.project-members-table th,
+.project-members-table td {
+  padding: 11px 12px;
+}
+.project-members-table .text-button {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 6px;
+}
+
+.budget-items-modal {
+  padding: 22px 24px;
+}
+.workday-budget-section {
+  margin-bottom: 16px;
+  padding: 0 0 16px;
+  border-top: 0;
+}
+.workday-budget-head {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) auto;
+  align-items: end;
+  justify-content: start;
+  gap: 24px;
+}
+.workday-budget-editor {
+  align-items: flex-end;
+  justify-content: flex-start;
+}
+.workday-budget-editor label {
+  flex: 0 0 auto;
+}
+.workday-budget-editor input {
+  width: 132px;
+  min-height: 38px;
+  background: #fff;
+}
+.workday-budget-editor > span {
+  padding-bottom: 9px;
+}
+.workday-budget-editor .compact-button {
+  min-height: 38px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.workday-budget-metrics {
+  gap: 0;
+  overflow: hidden;
+  margin-top: 14px;
+  border: 1px solid #d8e5e1;
+  border-radius: 7px;
+  background: #f7faf9;
+}
+.workday-budget-metrics > div {
+  min-width: 0;
+  padding: 11px 14px;
+  border-right: 1px solid #dfeae7;
+}
+.workday-budget-metrics > div:last-child {
+  border-right: 0;
+}
+.workday-budget-metrics strong {
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+.budget-items-modal .project-kpi-row {
+  margin-bottom: 14px;
+}
+.budget-items-modal .table-toolbar {
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.budget-items-modal .table-toolbar .compact-button {
+  min-height: 36px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.budget-items-modal > .table-wrap {
+  max-height: min(42vh, 430px);
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+}
+.budget-item-table {
+  min-width: 920px;
+}
+.budget-item-table th,
+.budget-item-table td {
+  padding: 9px 10px;
+}
+.budget-item-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.budget-item-table .inline-money-input,
+.budget-item-table .inline-remark-input {
+  min-height: 34px;
+  padding: 0 8px;
+  background: #fff;
+}
+.budget-item-table .inline-money-input {
+  min-width: 112px;
+}
+.budget-item-table .inline-remark-input {
+  min-width: 120px;
+}
+.budget-item-table .text-button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid #d8e5e1;
+  border-radius: 6px;
+  background: #fff;
+}
+
+@media (max-width: 640px) {
+  .project-members-modal,
+  .budget-items-modal {
+    padding: 18px 14px;
+  }
+  .project-members-toolbar {
+    grid-template-columns: 1fr;
+  }
+  .member-history-toggle {
+    justify-content: flex-start;
+  }
+  .project-members-toolbar .primary {
+    width: 100%;
+    min-height: 44px;
+  }
+  .workday-budget-head {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .workday-budget-editor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+  .workday-budget-editor label {
+    min-width: 0;
+  }
+  .workday-budget-editor input {
+    width: 100%;
+  }
+  .workday-budget-editor > span {
+    display: none;
+  }
+  .workday-budget-editor .compact-button {
+    min-height: 42px;
+  }
+  .workday-budget-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workday-budget-metrics > div:nth-child(2) {
+    border-right: 0;
+  }
+  .workday-budget-metrics > div:nth-child(n + 3) {
+    border-top: 1px solid #dfeae7;
+  }
+  .budget-items-modal .table-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
 @media print {
   body * {
     visibility: hidden !important;
@@ -5830,6 +6054,8 @@ textarea {
   font-size: 12px;
   font-weight: 700;
 }
+.contract-project-field { display: grid; gap: 4px; min-width: 0; }
+.contract-project-field .text-button { justify-self: start; }
 .form-helper {
   color: var(--ui-muted);
   font-size: 11px;
@@ -10615,6 +10841,58 @@ tbody tr:hover td {
 }
 .contract-detail-stage-row > div:first-child strong { color: var(--ui-ink); font-size: 12px; }
 .contract-detail-stage-row > div:first-child small { margin-top: 4px; color: var(--ui-muted); font-size: 10px; }
+.contract-detail-stage-row > div:first-child small:nth-of-type(n+2) { white-space: normal; line-height: 1.35; }
+.expense-analysis-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 16px; }
+.expense-analysis-filters label, .expense-analysis-detail .section-head label { display: grid; gap: 5px; min-width: min(230px, 100%); color: var(--ui-muted); font-size: 12px; }
+.expense-analysis-filters input, .expense-analysis-filters select, .expense-analysis-detail select { min-height: 38px; max-width: 100%; }
+.expense-analysis-metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border: 1px solid var(--ui-line); border-radius: 7px; background: #fff; }
+.expense-analysis-metrics > div { display: grid; gap: 8px; min-width: 0; padding: 16px; border-right: 1px solid var(--ui-line); }
+.expense-analysis-metrics > div:last-child { border-right: 0; }
+.expense-analysis-metrics span, .expense-analysis-metrics small { color: var(--ui-muted); font-size: 12px; }
+.expense-analysis-metrics strong { overflow-wrap: anywhere; color: var(--ui-ink); font-size: 17px; font-variant-numeric: tabular-nums; }
+.expense-analysis-notice, .expense-analysis-due { margin: 14px 0; padding: 12px 16px; border-left: 3px solid #b45309; background: #fff8ec; color: #7a4b08; font-size: 13px; }
+.expense-analysis-due { display: flex; gap: 24px; border-color: #0f766e; background: #eff8f6; color: #275651; }
+.expense-analysis-track, .expense-analysis-suppliers, .expense-analysis-detail { margin-top: 18px; border-top: 1px solid var(--ui-line); padding-top: 16px; }
+.expense-analysis-track .section-head, .expense-analysis-suppliers .section-head, .expense-analysis-detail .section-head { padding: 0 0 12px; }
+.expense-analysis-rail { display: flex; height: 16px; overflow: hidden; border-radius: 3px; background: #e7ecee; }
+.expense-analysis-rail .paid { background: #15803d; }
+.expense-analysis-rail .pending { background: #d7952e; }
+.expense-analysis-legend { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 10px; color: var(--ui-body); font-size: 12px; }
+.expense-analysis-insights { display: grid; grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.15fr); gap: 24px; margin-top: 18px; border-top: 1px solid var(--ui-line); padding-top: 16px; }
+.expense-analysis-insights .section-head { padding: 0 0 10px; }
+.expense-analysis-risks { display: grid; gap: 4px; }
+.expense-analysis-risks > button, .expense-analysis-risks > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 42px; padding: 8px 10px; border: 1px solid transparent; background: #fff; color: var(--ui-body); text-align: left; }
+.expense-analysis-risks > button:hover, .expense-analysis-risks > button.active { border-color: var(--ui-teal); }
+.expense-analysis-risks strong { color: var(--ui-ink); white-space: nowrap; }
+.expense-analysis-trend { display: grid; gap: 4px; }
+.expense-analysis-trend > div { display: grid; grid-template-columns: 40px 64px minmax(0, 1fr) minmax(0, 1fr); gap: 9px; align-items: center; min-height: 48px; border-bottom: 1px solid var(--ui-line); font-size: 12px; }
+.expense-analysis-trend > div > span:not(.expense-analysis-trend-bars) { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.expense-analysis-trend > div > span small { margin-left: 4px; color: var(--ui-muted); }
+.expense-analysis-trend-bars { display: flex; align-items: end; justify-content: center; gap: 4px; height: 38px; }
+.expense-analysis-trend-bars i { width: 13px; min-height: 2px; background: #d7952e; }
+.expense-analysis-trend-bars i.paid { background: #15803d; }
+.expense-analysis-efficiency { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 16px; padding: 12px 0; border-top: 1px solid var(--ui-line); border-bottom: 1px solid var(--ui-line); color: var(--ui-muted); font-size: 12px; }
+.expense-analysis-efficiency strong { margin-left: 5px; color: var(--ui-ink); }
+.expense-analysis-detail-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.expense-analysis-supplier-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.expense-analysis-supplier-list button { display: grid; gap: 5px; min-width: 0; padding: 12px; border: 1px solid var(--ui-line); border-radius: 5px; background: #fff; text-align: left; cursor: pointer; }
+.expense-analysis-supplier-list button:hover { border-color: #0f766e; }
+.expense-analysis-supplier-list strong { overflow-wrap: anywhere; font-size: 13px; }
+.expense-analysis-supplier-list span, .expense-analysis-supplier-list small { color: var(--ui-muted); font-size: 12px; }
+.expense-analysis-detail .table-wrap { overflow-x: auto; }
+.expense-analysis-detail table { min-width: 1180px; }
+.expense-analysis-contracts table { min-width: 1050px; }
+.expense-analysis-contracts td:nth-child(7) strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.expense-analysis-stage-table .expense-analysis-contract-group th { padding: 12px 14px; border-top: 2px solid #c9dbd6; background: #eef5f2; text-align: left; }
+.expense-analysis-contract-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; }
+.expense-analysis-contract-heading > div:first-child { min-width: 0; }
+.expense-analysis-contract-heading .text-button { min-height: 30px; padding: 0; color: #0f766e; font-size: 14px; font-weight: 750; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.expense-analysis-contract-heading small { display: block; margin-top: 2px; color: var(--ui-muted); font-size: 11px; font-weight: 400; overflow-wrap: anywhere; }
+.expense-analysis-contract-totals { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--ui-body); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.expense-analysis-stage-table tbody > tr:not(.expense-analysis-contract-group) > td:first-child { padding-left: 24px; }
+.expense-analysis-no-stages { color: var(--ui-muted); }
+@media (max-width: 900px) { .expense-analysis-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .expense-analysis-metrics > div { border-bottom: 1px solid var(--ui-line); } .expense-analysis-supplier-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .expense-analysis-insights { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .expense-analysis-page .page-head .actions > button { grid-column: auto; } .expense-analysis-filters label { width: 100%; } .expense-analysis-metrics strong { font-size: 16px; } .expense-analysis-supplier-list { grid-template-columns: 1fr; } .expense-analysis-detail .section-head { align-items: stretch; flex-direction: column; } .expense-analysis-trend > div { grid-template-columns: 35px 48px minmax(0, 1fr) minmax(0, 1fr); gap: 4px; } .expense-analysis-trend-bars i { width: 10px; } .expense-analysis-detail-filters label { width: 100%; } }
 .contract-detail-stage-row > strong {
   color: var(--ui-ink);
   font-family: var(--ui-font-data);
@@ -13296,6 +13574,80 @@ tbody tr:hover td {
   .worklog-editor-page .form-footer .secondary {
     min-height: 46px;
     border-radius: 10px;
+  }
+}
+
+/* Final scoped overrides for project management's legacy layout rules. */
+.project-v3-list-card .table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  scrollbar-gutter: stable;
+}
+.project-management-page .project-v3-table {
+  min-width: 920px;
+}
+.project-management-page .project-v3-table th:nth-child(1) {
+  width: 18%;
+}
+.project-management-page .project-v3-table th:nth-child(2) {
+  width: 7%;
+}
+.project-management-page .project-v3-table th:nth-child(3) {
+  width: 8%;
+}
+.project-management-page .project-v3-table th:nth-child(4) {
+  width: 8%;
+}
+.project-management-page .project-v3-table th:nth-child(5) {
+  width: 7%;
+}
+.project-management-page .project-v3-table th:nth-child(6) {
+  width: 12%;
+}
+.project-management-page .project-v3-table th:nth-child(7) {
+  width: 10%;
+}
+.project-management-page .project-v3-table th:nth-child(8) {
+  width: 7%;
+}
+.project-management-page .project-v3-table th:nth-child(9),
+.project-management-page .project-v3-table td:last-child {
+  width: 23%;
+  min-width: 190px;
+}
+.project-management-page .project-v3-table .table-actions {
+  gap: 4px;
+  min-width: 0;
+  max-width: none;
+}
+.project-management-page .project-v3-table .table-actions .text-button {
+  min-width: 36px;
+  min-height: 32px;
+  padding: 0 7px;
+  border-radius: 6px;
+}
+.project-management-page .project-v3-table .row-action-trigger {
+  min-width: 46px;
+}
+.project-members-modal,
+.project-management-page .project-members-modal {
+  width: min(960px, calc(100vw - 48px));
+}
+.budget-items-modal,
+.project-management-page .budget-items-modal {
+  width: min(1080px, calc(100vw - 48px));
+}
+
+@media (max-width: 900px) {
+  .project-management-page .project-v3-table {
+    min-width: 920px;
+  }
+  .project-members-modal,
+  .budget-items-modal,
+  .project-management-page .project-members-modal,
+  .project-management-page .budget-items-modal {
+    width: min(100%, calc(100vw - 20px));
   }
 }
 

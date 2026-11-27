@@ -538,6 +538,7 @@ class ContractStage(Base):
     tax_rate: Mapped[float] = mapped_column(Numeric(8, 6), default=0, nullable=False)
     tax_amount: Mapped[float] = mapped_column(Numeric(14, 2), default=0, nullable=False)
     planned_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    payment_applied_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     remind_days_before: Mapped[int] = mapped_column(Integer, default=7, nullable=False)
     reminder_paused: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

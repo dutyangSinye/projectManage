@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>v3.0.102 支出合同经营分析 · 原型总览</title>
+  <style>
+    :root{
+      --primary:#0f766e;--primary-soft:#ccfbf1;--success:#15803d;--warning:#b45309;--error:#b42318;--info:#2563eb;
+      --page:#f5f7f8;--surface:#fff;--muted:#eef2f3;--text:#182230;--body:#344054;--sub:#667085;--border:#d0d5dd;--white:#fff;
+      --fs-cap:12px;--fs-sm:14px;--fs-body:16px;--fs-title:20px;--fs-page:24px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s6:24px;--s8:32px;
+      --r1:4px;--r2:8px;--shadow:0 8px 24px rgba(24,34,48,.08);--touch:44px;
+    }
+    *{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--body);font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-size:var(--fs-body);letter-spacing:0}a{color:inherit;text-decoration:none}button,a{outline:none}button:focus-visible,a:focus-visible{box-shadow:0 0 0 3px rgba(37,99,235,.22)}
+    .topbar{height:64px;border-bottom:1px solid var(--border);background:var(--surface);display:flex;align-items:center;justify-content:space-between;padding:0 var(--s6);position:sticky;top:0;z-index:2}.brand{display:flex;align-items:center;gap:var(--s3);font-weight:700;color:var(--text)}.mark{width:32px;height:32px;border-radius:var(--r2);background:var(--primary);color:var(--white);display:grid;place-items:center;font-size:var(--fs-sm)}.version{font-size:var(--fs-cap);color:var(--primary);background:var(--primary-soft);padding:var(--s1) var(--s2);border-radius:var(--r1)}
+    main{max-width:1180px;margin:0 auto;padding:var(--s8) var(--s6) 64px}.intro{display:grid;grid-template-columns:1.4fr .8fr;gap:var(--s8);align-items:end;border-bottom:1px solid var(--border);padding-bottom:var(--s8)}.eyebrow{font-size:var(--fs-cap);font-weight:700;color:var(--primary);margin-bottom:var(--s2)}h1{margin:0;color:var(--text);font-size:32px;line-height:1.25}.lead{max-width:760px;margin:var(--s4) 0 0;line-height:1.75;color:var(--sub)}.flow-entry{display:flex;justify-content:flex-end}.primary{min-height:var(--touch);display:inline-flex;align-items:center;justify-content:center;padding:0 var(--s4);border:1px solid var(--primary);border-radius:var(--r2);background:var(--primary);color:var(--white);font-weight:600;font-size:var(--fs-sm)}
+    section{margin-top:var(--s8)}h2{font-size:var(--fs-title);color:var(--text);margin:0 0 var(--s4)}.pages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4)}.page-link{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:var(--s6);min-height:190px;display:flex;flex-direction:column;transition:transform .16s,border-color .16s}.page-link:hover{transform:translateY(-2px);border-color:var(--primary)}.page-no{font:600 var(--fs-cap)/1 ui-monospace,Consolas,monospace;color:var(--primary)}.page-link h3{font-size:var(--fs-title);color:var(--text);margin:var(--s6) 0 var(--s2)}.page-link p{font-size:var(--fs-sm);color:var(--sub);line-height:1.65;margin:0 0 var(--s4)}.go{margin-top:auto;color:var(--primary);font-size:var(--fs-sm);font-weight:600}
+    .token-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--s6)}.band{background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:var(--s6)}.band h3{font-size:var(--fs-body);margin:0 0 var(--s4);color:var(--text)}.swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:var(--s2)}.swatch{font-size:var(--fs-cap);color:var(--sub)}.swatch i{display:block;height:40px;border-radius:var(--r1);margin-bottom:var(--s2);border:1px solid var(--border)}.type-row{display:flex;align-items:baseline;gap:var(--s4);border-bottom:1px solid var(--border);padding:var(--s2) 0}.type-row:last-child{border:0}.type-row b{width:80px;color:var(--sub);font-size:var(--fs-cap)}
+    .track{display:flex;height:14px;border-radius:var(--r1);overflow:hidden;background:var(--muted);margin-top:var(--s4)}.track i:nth-child(1){width:25%;background:var(--success)}.track i:nth-child(2){width:1%;min-width:8px;background:var(--warning)}.track i:nth-child(3){width:74%;background:var(--muted)}.track-legend{display:flex;gap:var(--s4);flex-wrap:wrap;font-size:var(--fs-cap);color:var(--sub);margin-top:var(--s2)}.track-legend span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--muted);margin-right:var(--s1)}.track-legend span:first-child:before{background:var(--success)}.track-legend span:nth-child(2):before{background:var(--warning)}
+    .review{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3)}.check{display:flex;gap:var(--s3);align-items:flex-start;background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:var(--s4)}.check i{font-style:normal;color:var(--primary);font-weight:700}.check strong{display:block;color:var(--text);font-size:var(--fs-sm)}.check span{display:block;color:var(--sub);font-size:var(--fs-cap);margin-top:var(--s1);line-height:1.5}footer{margin-top:var(--s8);font-size:var(--fs-cap);color:var(--sub);text-align:center}
+    @media(max-width:760px){.topbar{padding:0 var(--s4)}main{padding:var(--s6) var(--s4) 48px}.intro{grid-template-columns:1fr;gap:var(--s6)}.flow-entry{justify-content:flex-start}.pages,.token-grid,.review{grid-template-columns:1fr}.swatches{grid-template-columns:repeat(3,1fr)}h1{font-size:var(--fs-page)}}
+  </style>
+</head>
+<body>
+  <header class="topbar"><div class="brand"><span class="mark">新</span><span>综合项目管理系统</span></div><span class="version">v3.0.102 原型</span></header>
+  <main>
+    <div class="intro">
+      <div><div class="eyebrow">开发前视觉基准</div><h1>支出合同阶段时间与经营分析</h1><p class="lead">从支出合同阶段的申请与审批时间出发，串联公司支付总盘、供应商筛选、风险识别和付款单追溯。原型采用当前生产数据量级，不连接生产接口。</p></div>
+      <div class="flow-entry"><a class="primary" href="page-02-expense-contract-dashboard.html">从公司总览开始查看</a></div>
+    </div>
+
+    <section><h2>页面清单</h2><div class="pages">
+      <a class="page-link" href="page-01-expense-contract-detail.html"><span class="page-no">01 / P1</span><h3>支出合同详情</h3><p>每个阶段展示付款申请时间、最后审批完成时间、审批状态和多笔付款历史。</p><span class="go">查看阶段时间 →</span></a>
+      <a class="page-link" href="page-02-expense-contract-dashboard.html"><span class="page-no">02 / P2</span><h3>支出合同经营分析</h3><p>公司整体总览，支持供应商筛选、支付资金轨道、风险关注和阶段明细穿透。</p><span class="go">查看经营看板 →</span></a>
+    </div></section>
+
+    <section><h2>设计 Token</h2><div class="token-grid">
+      <div class="band"><h3>颜色与支付资金轨道</h3><div class="swatches">
+        <div class="swatch"><i style="background:var(--primary)"></i>主色<br>#0F766E</div><div class="swatch"><i style="background:var(--success)"></i>已付<br>#15803D</div><div class="swatch"><i style="background:var(--warning)"></i>审批中<br>#B45309</div><div class="swatch"><i style="background:var(--error)"></i>风险<br>#B42318</div><div class="swatch"><i style="background:var(--info)"></i>信息<br>#2563EB</div>
+      </div><div class="track"><i></i><i></i><i></i></div><div class="track-legend"><span>已付 25.0%</span><span>审批中 0.9%</span><span>尚未覆盖 74.1%</span></div></div>
+      <div class="band"><h3>字号与密度</h3><div class="type-row"><b>页面标题</b><span style="font-size:var(--fs-page);color:var(--text)">24px 支出合同经营分析</span></div><div class="type-row"><b>正文</b><span style="font-size:var(--fs-body)">16px 核心信息</span></div><div class="type-row"><b>表格</b><span style="font-size:var(--fs-sm)">14px 高频扫描</span></div><div class="type-row"><b>辅助</b><span style="font-size:var(--fs-cap)">12px 状态与时间</span></div></div>
+    </div></section>
+
+    <section><h2>审查清单</h2><div class="review">
+      <div class="check"><i>✓</i><div><strong>阶段时间口径</strong><span>多笔付款时，最近申请时间与最后一次已完成审批是否容易理解。</span></div></div>
+      <div class="check"><i>✓</i><div><strong>公司与供应商切换</strong><span>选择供应商后，摘要、图表、风险和明细是否能明确感知范围变化。</span></div></div>
+      <div class="check"><i>✓</i><div><strong>五态完整</strong><span>每个页面顶部可切换默认、加载、空、错误和成功五种状态。</span></div></div>
+      <div class="check"><i>✓</i><div><strong>风险表达</strong><span>计划日期缺失和超额付款不能只用颜色，需同时有文字、金额和下钻入口。</span></div></div>
+      <div class="check"><i>✓</i><div><strong>视觉密度</strong><span>按钮高度、边界、表格密度和数字层级是否符合日常经营操作。</span></div></div>
+      <div class="check"><i>✓</i><div><strong>移动端</strong><span>浏览器缩至 390px，检查筛选、金额和时间不重叠、不截断。</span></div></div>
+    </div></section>
+    <footer>纯静态交互原型 · 数据仅用于设计评审 · 不连接生产系统</footer>
+  </main>
+</body>
+</html>

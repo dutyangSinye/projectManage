@@ -303,6 +303,7 @@ class ContractView(BaseModel):
     remaining_amount: float = 0
     settlement_rate: float | None = None
     settled_document_count: int = 0
+    next_stage_name: str | None = None
     next_stage_date: date | None = None
 
 
@@ -340,6 +341,7 @@ class ContractStageCreate(BaseModel):
     tax_rate: float = Field(default=0, ge=0, le=1)
     tax_amount: float | None = Field(default=None, ge=0)
     planned_date: date | None = None
+    payment_applied_at: datetime | None = None
     remind_days_before: int = Field(default=7, ge=0, le=365)
     reminder_paused: bool = False
     sort_order: int = Field(default=0, ge=0, le=100000)
@@ -360,6 +362,8 @@ class ContractStageView(BaseModel):
     tax_rate: float = 0
     tax_amount: float = 0
     planned_date: date | None = None
+    payment_applied_at: datetime | None = None
+    latest_approval_completed_at: datetime | None = None
     remind_days_before: int = 7
     reminder_paused: bool = False
     sort_order: int = 0
