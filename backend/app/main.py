@@ -1,5 +1,6 @@
 """综合项目管理系统 API 入口。"""
 
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from contextvars import ContextVar
 import csv
@@ -192,7 +193,7 @@ from .schemas import (
 from .services.feishu import FeishuAdapter
 
 
-API_VERSION = "3.0.100"
+API_VERSION = "3.0.105"
 TIMEZONE_DATA_MIGRATION_VERSION = 1
 RBAC_RESET_MARKER = "RBAC_ROLE_RESET_V3_0_24"
 FIRST_FEISHU_ADMIN_MARKER = "FIRST_FEISHU_ADMIN_USER_ID"
@@ -442,13 +443,21 @@ RETIRED_NOTIFICATION_TYPES = [
     "EXPENSE_RESULT",
     "EXPENSE_PAYMENT",
 ]
-app = FastAPI(title="综合项目管理系统 API", version=API_VERSION)
+@asynccontextmanager
+async def app_lifespan(_app: FastAPI):
+    """应用生命周期：初始化数据并启动后台提醒扫描线程。"""
+    on_startup()
+    yield
+
+
+app = FastAPI(title="综合项目管理系统 API", version=API_VERSION, lifespan=app_lifespan)
 
 
 def env_bool(name: str, default: bool = False) -> bool:
     return os.getenv(name, str(default)).lower() in {"1", "true", "yes", "on"}
 
 
+DEFAULT_DEV_SESSION_SECRET = "local-development-session-secret"
 AUTH_TOKEN_SALT = "xinye-feishu-session-v1"
 AUTH_COMPATIBILITY_HEADER = b"x-xinye-session"
 logger = logging.getLogger("uvicorn.error")
@@ -456,7 +465,20 @@ logger = logging.getLogger("uvicorn.error")
 
 def session_secret() -> str:
     """Return the shared secret used to sign browser sessions and bearer tokens."""
-    return os.getenv("FEISHU_SESSION_SECRET", "")
+    return os.getenv("FEISHU_SESSION_SECRET", "").strip()
+
+
+def resolve_session_middleware_secret() -> str:
+    """校验并返回 SessionMiddleware 签名密钥；app 模式禁止弱密钥或空密钥。"""
+    mode = os.getenv("FEISHU_MODE", "mock").strip().lower()
+    secret = session_secret()
+    if mode == "app":
+        if not secret or secret == DEFAULT_DEV_SESSION_SECRET or len(secret) < 16:
+            raise RuntimeError(
+                "FEISHU_SESSION_SECRET must be configured with at least 16 non-default characters when FEISHU_MODE=app"
+            )
+        return secret
+    return secret or DEFAULT_DEV_SESSION_SECRET
 
 
 def auth_token_max_age() -> int:
@@ -564,7 +586,7 @@ class SessionUserMiddleware:
 app.add_middleware(SessionUserMiddleware)
 app.add_middleware(
     SessionMiddleware,
-    secret_key=os.getenv("FEISHU_SESSION_SECRET", "local-development-session-secret"),
+    secret_key=resolve_session_middleware_secret(),
     max_age=int(os.getenv("FEISHU_SESSION_MAX_AGE", "28800")),
     same_site="lax",
     https_only=env_bool("COOKIE_SECURE", False),
@@ -1648,6 +1670,7 @@ def upgrade_schema() -> None:
             ("scope_department_id", "INTEGER"),
         ],
         "contract_stages": [
+            ("payment_applied_at", "DATETIME"),
             ("remind_days_before", "INTEGER NOT NULL DEFAULT 7"),
             ("reminder_paused", "BOOLEAN NOT NULL DEFAULT 0"),
             ("amount_without_tax", "NUMERIC(14, 2) NOT NULL DEFAULT 0"),
@@ -1657,8 +1680,6 @@ def upgrade_schema() -> None:
         "contracts": [
             ("budget_item_id", "INTEGER"),
             ("budget_item_name_snapshot", "VARCHAR(120)"),
-            ("cost_major_snapshot", "VARCHAR(120)"),
-            ("cost_minor_snapshot", "VARCHAR(120)"),
             ("amount_without_tax", "NUMERIC(14, 2) NOT NULL DEFAULT 0"),
             ("tax_rate", "NUMERIC(8, 6) NOT NULL DEFAULT 0"),
             ("tax_amount", "NUMERIC(14, 2) NOT NULL DEFAULT 0"),
@@ -1673,8 +1694,6 @@ def upgrade_schema() -> None:
             ("version", "INTEGER NOT NULL DEFAULT 1"),
             ("budget_item_id", "INTEGER"),
             ("budget_item_name_snapshot", "VARCHAR(120)"),
-            ("cost_major_snapshot", "VARCHAR(120)"),
-            ("cost_minor_snapshot", "VARCHAR(120)"),
             ("amount_without_tax", "NUMERIC(14, 2) NOT NULL DEFAULT 0"),
             ("tax_rate", "NUMERIC(8, 6) NOT NULL DEFAULT 0"),
             ("tax_amount", "NUMERIC(14, 2) NOT NULL DEFAULT 0"),
@@ -1682,8 +1701,6 @@ def upgrade_schema() -> None:
         "project_expenses": [
             ("budget_item_id", "INTEGER"),
             ("budget_item_name_snapshot", "VARCHAR(120)"),
-            ("cost_major_snapshot", "VARCHAR(120)"),
-            ("cost_minor_snapshot", "VARCHAR(120)"),
             ("amount_without_tax", "NUMERIC(14, 2) NOT NULL DEFAULT 0"),
             ("tax_rate", "NUMERIC(8, 6) NOT NULL DEFAULT 0"),
             ("tax_amount", "NUMERIC(14, 2) NOT NULL DEFAULT 0"),
@@ -1698,8 +1715,6 @@ def upgrade_schema() -> None:
         "project_ledger_entries": [
             ("budget_item_id", "INTEGER"),
             ("budget_item_name_snapshot", "VARCHAR(120)"),
-            ("cost_major_snapshot", "VARCHAR(120)"),
-            ("cost_minor_snapshot", "VARCHAR(120)"),
         ],
         "project_budget_items": [
             ("sort_order", "INTEGER NOT NULL DEFAULT 0"),
@@ -2145,7 +2160,6 @@ def seed_data() -> None:
         db.close()
 
 
-@app.on_event("startup")
 def on_startup() -> None:
     seed_data()
     threading.Thread(target=reminder_scan_loop, daemon=True).start()
@@ -2617,12 +2631,17 @@ def apply_tax_amount_fields(target: object, amount: float | int | None, tax_rate
     setattr(target, "tax_amount", fields["tax_amount"])
 
 
+def next_contract_stage(stages: list[ContractStage]) -> ContractStage | None:
+    """Return the first unfinished stage in the configured contract sequence."""
+    return next((stage for stage in stages if stage.status in {"PENDING", "PARTIAL"}), None)
+
+
 def contract_view(db: Session, contract: Contract) -> ContractView:
     project = db.get(Project, contract.project_id)
     stages = db.scalars(
         select(ContractStage)
         .where(ContractStage.contract_id == contract.id, ContractStage.status != "CANCELLED")
-        .order_by(ContractStage.planned_date, ContractStage.sort_order, ContractStage.id)
+        .order_by(ContractStage.sort_order, ContractStage.id)
     ).all()
     stage_count = len(stages)
     if contract.contract_type == "INCOME":
@@ -2634,10 +2653,7 @@ def contract_view(db: Session, contract: Contract) -> ContractView:
     settled = float(db.scalar(settled_query) or 0)
     settled_document_count = int(db.scalar(document_count_query) or 0)
     contract_amount = float(contract.amount or 0)
-    next_stage_date = next(
-        (stage.planned_date for stage in stages if stage.planned_date and stage.status not in {"DONE", "CANCELLED"}),
-        None,
-    )
+    next_stage = next_contract_stage(stages)
     counterparty = (
         db.get(Customer, contract.counterparty_id)
         if contract.counterparty_type == "CUSTOMER"
@@ -2670,7 +2686,8 @@ def contract_view(db: Session, contract: Contract) -> ContractView:
         remaining_amount=round(max(contract_amount - settled, 0), 2),
         settlement_rate=round(settled / contract_amount * 100, 1) if contract_amount > 0 else None,
         settled_document_count=settled_document_count,
-        next_stage_date=next_stage_date,
+        next_stage_name=next_stage.name if next_stage else None,
+        next_stage_date=next_stage.planned_date if next_stage else None,
     )
 
 
@@ -3423,6 +3440,20 @@ def contract_stage_view(db: Session, stage: ContractStage) -> ContractStageView:
         document_count_query = select(func.count()).select_from(Payment).where(Payment.stage_id == stage.id, Payment.status == "APPROVED")
     settled = float(db.scalar(settled_query) or 0)
     settled_document_count = int(db.scalar(document_count_query) or 0)
+    latest_approval_completed_at = None
+    if contract_type == "EXPENSE":
+        latest_approval_completed_at = db.scalar(
+            select(func.max(AuditLog.created_at)).where(
+                AuditLog.object_type == "payment",
+                AuditLog.action.in_(("APPROVE", "REJECT")),
+                AuditLog.object_id.in_(select(Payment.id).where(Payment.stage_id == stage.id)),
+            )
+        )
+        legacy_approved_at = db.scalar(select(func.max(Payment.approved_at)).where(Payment.stage_id == stage.id))
+        latest_approval_completed_at = max(
+            (value for value in (latest_approval_completed_at, legacy_approved_at) if value),
+            default=None,
+        )
     stage_amount = float(stage.amount or 0)
     payload = ContractStageView.model_validate(stage).model_dump()
     payload.update(
@@ -3433,6 +3464,7 @@ def contract_stage_view(db: Session, stage: ContractStage) -> ContractStageView:
         remaining_amount=round(max(stage_amount - settled, 0), 2),
         settlement_rate=round(settled / stage_amount * 100, 1) if stage_amount > 0 else None,
         settled_document_count=settled_document_count,
+        latest_approval_completed_at=latest_approval_completed_at,
     )
     return ContractStageView(**payload)
 
@@ -7701,6 +7733,172 @@ def delete_contract(contract_id: int, x_demo_user_id: int | None = Header(defaul
     return {"deleted": True, "contract_id": contract.id}
 
 
+@app.get("/api/v1/expense-contract-analysis")
+def expense_contract_analysis(
+    supplier_id: int | None = Query(default=None, gt=0),
+    project_id: int | None = Query(default=None, gt=0),
+    status: str | None = None,
+    keyword: str | None = None,
+    x_demo_user_id: int | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Summarize visible expense contracts and their payment stages under one filter scope."""
+    user = require_admin_permission(db, "contracts", x_demo_user_id)
+    scope = project_scope_ids(db, user, "contracts")
+    if status and status not in {"DRAFT", "ACTIVE", "COMPLETED", "TERMINATED"}:
+        raise HTTPException(400, "INVALID_CONTRACT_STATUS")
+    query = select(Contract).where(Contract.contract_type == "EXPENSE")
+    query = query.where(Contract.status == status) if status else query.where(Contract.status != "TERMINATED")
+    if scope is not None:
+        query = query.where(Contract.project_id.in_(scope))
+    if project_id:
+        query = query.where(Contract.project_id == project_id)
+    if keyword and keyword.strip():
+        value = keyword.strip()
+        query = query.where(Contract.name.contains(value) | Contract.contract_no.contains(value) | Contract.counterparty_name.contains(value))
+    visible_contracts = db.scalars(query.order_by(Contract.id.desc())).all()
+    company_contract_amount = round(sum(float(item.amount or 0) for item in visible_contracts), 2)
+    contracts = [item for item in visible_contracts if item.counterparty_type == "SUPPLIER" and item.counterparty_id == supplier_id] if supplier_id else visible_contracts
+    contract_ids = [item.id for item in contracts]
+    stages = db.scalars(select(ContractStage).where(ContractStage.contract_id.in_(contract_ids)).order_by(ContractStage.contract_id, ContractStage.sort_order, ContractStage.id)).all() if contract_ids else []
+    payments = db.scalars(select(Payment).where(Payment.contract_id.in_(contract_ids))).all() if contract_ids else []
+    payment_ids = [item.id for item in payments]
+    approval_rows = db.execute(
+        select(AuditLog.object_id, func.max(AuditLog.created_at))
+        .where(AuditLog.object_type == "payment", AuditLog.action.in_(("APPROVE", "REJECT")), AuditLog.object_id.in_(payment_ids))
+        .group_by(AuditLog.object_id)
+    ).all() if payment_ids else []
+    approval_times = dict(approval_rows)
+    projects = {item.id: item.name for item in db.scalars(select(Project).where(Project.id.in_({item.project_id for item in contracts}))).all()} if contracts else {}
+    by_contract: dict[int, list[ContractStage]] = defaultdict(list)
+    by_stage_payment: dict[int, list[Payment]] = defaultdict(list)
+    by_contract_payment: dict[int, list[Payment]] = defaultdict(list)
+    for stage in stages:
+        by_contract[stage.contract_id].append(stage)
+    for payment in payments:
+        by_contract_payment[payment.contract_id].append(payment)
+        if payment.stage_id:
+            by_stage_payment[payment.stage_id].append(payment)
+
+    def amount(items: list[Payment], statuses: set[str]) -> float:
+        return round(sum(float(item.amount or 0) for item in items if item.status in statuses), 2)
+
+    pending_statuses = {"PENDING", "PENDING_APPROVAL", "PENDING_REVIEW"}
+    supplier_rows: dict[int, dict[str, object]] = {}
+    contract_rows: list[dict[str, object]] = []
+    stage_rows: list[dict[str, object]] = []
+    missing_planned_dates = 0
+    overpaid_stage_count = 0
+    mismatched_contract_count = 0
+    overdue_amount = 0.0
+    upcoming_amount = 0.0
+    today = today_local()
+    for contract in contracts:
+        contract_payments = by_contract_payment[contract.id]
+        paid = amount(contract_payments, {"APPROVED"})
+        pending = amount(contract_payments, pending_statuses)
+        contract_amount = float(contract.amount or 0)
+        contract_rows.append({
+            "id": contract.id, "name": contract.name, "contract_no": contract.contract_no,
+            "supplier_id": contract.counterparty_id, "supplier_name": contract.counterparty_name,
+            "project_id": contract.project_id, "project_name": projects.get(contract.project_id, ""),
+            "amount": contract_amount, "paid_amount": paid, "pending_amount": pending,
+            "remaining_amount": round(max(contract_amount - paid, 0), 2),
+            "stage_amount": round(sum(float(item.amount or 0) for item in by_contract[contract.id] if item.status != "CANCELLED"), 2),
+            "status": contract.status,
+        })
+        if abs(contract_rows[-1]["stage_amount"] - contract_amount) > 0.01:
+            mismatched_contract_count += 1
+        supplier = supplier_rows.setdefault(contract.counterparty_id, {
+            "id": contract.counterparty_id, "name": contract.counterparty_name,
+            "contract_count": 0, "contract_amount": 0.0, "paid_amount": 0.0, "pending_amount": 0.0,
+        })
+        supplier["contract_count"] += 1
+        supplier["contract_amount"] = round(supplier["contract_amount"] + contract_amount, 2)
+        supplier["paid_amount"] = round(supplier["paid_amount"] + paid, 2)
+        supplier["pending_amount"] = round(supplier["pending_amount"] + pending, 2)
+        for stage in by_contract[contract.id]:
+            if stage.status == "CANCELLED":
+                continue
+            stage_payments = by_stage_payment[stage.id]
+            stage_paid = amount(stage_payments, {"APPROVED"})
+            stage_pending = amount(stage_payments, pending_statuses)
+            stage_amount = float(stage.amount or 0)
+            stage_remaining = round(max(stage_amount - stage_paid, 0), 2)
+            if stage_paid > stage_amount + 0.01:
+                overpaid_stage_count += 1
+            completed_times = [value for item in stage_payments for value in (approval_times.get(item.id), item.approved_at)]
+            completed_at = max((item for item in completed_times if item), default=None)
+            if not stage.planned_date:
+                missing_planned_dates += 1
+            elif stage_remaining > 0 and stage.planned_date < today:
+                overdue_amount += stage_remaining
+            elif stage_remaining > 0 and stage.planned_date <= today + timedelta(days=30):
+                upcoming_amount += stage_remaining
+            stage_rows.append({
+                "id": stage.id, "contract_id": contract.id, "contract_name": contract.name,
+                "supplier_id": contract.counterparty_id, "supplier_name": contract.counterparty_name,
+                "project_name": projects.get(contract.project_id, ""), "name": stage.name,
+                "amount": stage_amount, "paid_amount": stage_paid, "pending_amount": stage_pending,
+                "remaining_amount": stage_remaining, "planned_date": stage.planned_date,
+                "payment_applied_at": stage.payment_applied_at,
+                "latest_approval_completed_at": completed_at,
+                "payment_count": len(stage_payments), "status": stage.status,
+            })
+    contract_amount = round(sum(item["amount"] for item in contract_rows), 2)
+    paid_amount = round(sum(item["paid_amount"] for item in contract_rows), 2)
+    pending_amount = round(sum(item["pending_amount"] for item in contract_rows), 2)
+    stage_amount = round(sum(item["amount"] for item in stage_rows), 2)
+    remaining_amount = round(sum(item["remaining_amount"] for item in stage_rows), 2)
+    month_starts = []
+    month_start = today.replace(day=1)
+    for _ in range(6):
+        month_starts.append(month_start)
+        month_start = (month_start - timedelta(days=1)).replace(day=1)
+    trend_index = {item.strftime("%Y-%m"): {"month": item.strftime("%Y-%m"), "applied_amount": 0.0, "paid_amount": 0.0} for item in reversed(month_starts)}
+    approval_hours = []
+    for payment in payments:
+        payment_amount = float(payment.amount or 0)
+        if payment.submitted_at:
+            submitted_month = payment.submitted_at.strftime("%Y-%m")
+            if submitted_month in trend_index and payment.status not in {"DRAFT", "REVERSED"}:
+                trend_index[submitted_month]["applied_amount"] += payment_amount
+        if payment.status == "APPROVED" and payment.approved_at:
+            approved_month = payment.approved_at.strftime("%Y-%m")
+            if approved_month in trend_index:
+                trend_index[approved_month]["paid_amount"] += payment_amount
+            if payment.submitted_at and payment.approved_at >= payment.submitted_at:
+                approval_hours.append((payment.approved_at - payment.submitted_at).total_seconds() / 3600)
+    approval_hours.sort()
+    trend = [{key: round(value, 2) if key != "month" else value for key, value in item.items()} for item in trend_index.values()]
+    return {
+        "summary": {
+            "contract_count": len(contracts), "supplier_count": len(supplier_rows),
+            "contract_amount": contract_amount, "company_contract_amount": company_contract_amount,
+            "supplier_share": round(contract_amount / company_contract_amount * 100, 1) if supplier_id and company_contract_amount else None,
+            "stage_amount": stage_amount, "paid_amount": paid_amount,
+            "pending_amount": pending_amount,
+            "remaining_amount": remaining_amount,
+            "payment_rate": round(paid_amount / stage_amount * 100, 1) if stage_amount else None,
+            "stage_count": len(stage_rows), "missing_planned_date_count": missing_planned_dates,
+            "overpaid_stage_count": overpaid_stage_count,
+            "mismatched_contract_count": mismatched_contract_count,
+            "pending_payment_count": sum(item.status in pending_statuses for item in payments),
+            "overdue_amount": round(overdue_amount, 2) if missing_planned_dates == 0 else None,
+            "upcoming_amount": round(upcoming_amount, 2) if missing_planned_dates == 0 else None,
+        },
+        "suppliers": sorted(supplier_rows.values(), key=lambda item: item["contract_amount"], reverse=True),
+        "contracts": contract_rows,
+        "stages": stage_rows,
+        "trend": trend,
+        "approval_efficiency": {
+            "completed_count": len(approval_hours),
+            "median_hours": round((approval_hours[(len(approval_hours) - 1) // 2] + approval_hours[len(approval_hours) // 2]) / 2, 1) if approval_hours else None,
+            "p90_hours": round(approval_hours[max(0, math.ceil(len(approval_hours) * 0.9) - 1)], 1) if approval_hours else None,
+        },
+    }
+
+
 @app.get("/api/v1/contracts/{contract_id}/stages", response_model=list[ContractStageView])
 def list_contract_stages(contract_id: int, x_demo_user_id: int | None = Header(default=None), db: Session = Depends(get_db)) -> list[ContractStageView]:
     user = current_user(db, x_demo_user_id)
@@ -7718,6 +7916,8 @@ def create_contract_stage(contract_id: int, payload: ContractStageCreate, x_demo
     require_access(db, "contracts", "CREATE", x_demo_user_id)
     contract = resolve_contract(db, contract_id)
     ensure_project_in_scope(db, user, contract.project_id)
+    if contract.contract_type != "EXPENSE" and payload.payment_applied_at is not None:
+        raise HTTPException(400, "PAYMENT_APPLICATION_TIME_EXPENSE_ONLY")
     data = payload.model_dump()
     data.update(tax_amount_fields(payload.amount, payload.tax_rate, payload.amount_without_tax))
     stage = ContractStage(contract_id=contract.id, **data)
@@ -7738,6 +7938,8 @@ def update_contract_stage(stage_id: int, payload: ContractStageUpdate, x_demo_us
         raise HTTPException(404, "STAGE_NOT_FOUND")
     contract = resolve_contract(db, stage.contract_id)
     ensure_project_in_scope(db, user, contract.project_id)
+    if contract.contract_type != "EXPENSE" and payload.payment_applied_at is not None:
+        raise HTTPException(400, "PAYMENT_APPLICATION_TIME_EXPENSE_ONLY")
     old_status = stage.status
     data = payload.model_dump()
     data.update(tax_amount_fields(payload.amount, payload.tax_rate, payload.amount_without_tax))
@@ -10305,7 +10507,11 @@ def export_workload(
 
 
 @app.get("/api/v1/integrations/health")
-def integrations_health() -> dict[str, object]:
+def integrations_health(
+    x_demo_user_id: int | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    current_user(db, x_demo_user_id)
     return feishu.health()
 
 

@@ -29,6 +29,7 @@ _archive/
 output/
 outputs/
 test-artifacts/
+security-logs/
 .tmp-v3047/
 .skillhub-install/
 

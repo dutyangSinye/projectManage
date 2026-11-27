@@ -7,6 +7,8 @@ v2.0 不调用飞书审批 API。审批状态由本地服务维护，适配器�
 from dataclasses import dataclass
 import json
 import os
+import threading
+import time
 from urllib import parse, request
 from urllib.error import HTTPError
 
@@ -56,6 +58,36 @@ class FeishuAdapter:
         self.app_id = os.getenv("FEISHU_APP_ID", "")
         self.app_secret = os.getenv("FEISHU_APP_SECRET", "")
         self.api_base = os.getenv("FEISHU_API_BASE", "https://open.feishu.cn")
+        self._token_lock = threading.Lock()
+        self._token_cache: dict[tuple[str, str, str, str], tuple[str, float]] = {}
+
+    def clear_token_cache(self) -> None:
+        """清空进程内飞书访问令牌缓存。"""
+        with self._token_lock:
+            self._token_cache.clear()
+
+    def _get_cached_token(self, kind: str) -> str | None:
+        key = (kind, self.api_base, self.app_id, self.app_secret)
+        with self._token_lock:
+            entry = self._token_cache.get(key)
+            if not entry:
+                return None
+            token, expires_at = entry
+            if time.monotonic() < expires_at:
+                return token
+            self._token_cache.pop(key, None)
+            return None
+
+    def _store_cached_token(self, kind: str, token: str, expire_seconds: object) -> None:
+        try:
+            ttl = int(expire_seconds)
+        except (TypeError, ValueError):
+            ttl = 7200
+        # 提前 120 秒过期，避免边界窗口触发飞书 token 失效错误。
+        effective_ttl = max(30, ttl - 120)
+        key = (kind, self.api_base, self.app_id, self.app_secret)
+        with self._token_lock:
+            self._token_cache[key] = (token, time.monotonic() + effective_ttl)
 
     def _selected_notification_mode(self, channel: str | None) -> str:
         """返回单次通知策略指定的通道；未指定时沿用部署环境默认通道。"""
@@ -76,9 +108,12 @@ class FeishuAdapter:
         return result
 
     def _tenant_access_token(self) -> str:
-        """获取通讯录接口所需的租户访问令牌。"""
+        """获取通讯录和消息接口所需的租户访问令牌（带进程内 TTL 缓存）。"""
         if not self.app_id or not self.app_secret:
             raise RuntimeError("FEISHU_DIRECTORY_NOT_CONFIGURED")
+        cached = self._get_cached_token("tenant")
+        if cached:
+            return cached
         result = self._json_request(
             "POST",
             f"{self.api_base}/open-apis/auth/v3/tenant_access_token/internal",
@@ -87,7 +122,8 @@ class FeishuAdapter:
         token = result.get("tenant_access_token")
         if not token:
             raise RuntimeError("FEISHU_DIRECTORY_SYNC_FAILED:tenant token missing")
-        return token
+        self._store_cached_token("tenant", str(token), result.get("expire"))
+        return str(token)
 
     def _message_json_request(self, method: str, url: str, payload: dict, token: str) -> dict:
         """调用飞书消息 API，并将网络或业务错误转换为通知错误。"""
@@ -119,9 +155,12 @@ class FeishuAdapter:
         return result
 
     def _app_access_token(self) -> str:
-        """获取 OAuth 授权码换取用户令牌所需的应用令牌。"""
+        """获取 OAuth 授权码换取用户令牌所需的应用令牌（带进程内 TTL 缓存）。"""
         if not self.app_id or not self.app_secret:
             raise RuntimeError("FEISHU_OAUTH_NOT_CONFIGURED")
+        cached = self._get_cached_token("app")
+        if cached:
+            return cached
         result = self._auth_request(
             "POST",
             f"{self.api_base}/open-apis/auth/v3/app_access_token/internal",
@@ -130,7 +169,8 @@ class FeishuAdapter:
         token = result.get("app_access_token")
         if not token:
             raise RuntimeError("FEISHU_OAUTH_FAILED:app access token missing")
-        return token
+        self._store_cached_token("app", str(token), result.get("expire"))
+        return str(token)
 
     def _auth_request(self, method: str, url: str, payload: dict | None = None, headers: dict[str, str] | None = None) -> dict:
         """调用 OAuth API，保留飞书错误消息用于登录失败提示。"""

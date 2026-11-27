@@ -16,3 +16,13 @@ _SESSION_TEMP_DIR = tempfile.TemporaryDirectory(prefix="xinye-tests-")
 os.environ["DATABASE_URL"] = f"sqlite:///{Path(_SESSION_TEMP_DIR.name) / 'tests.db'}"
 os.environ["FEISHU_MODE"] = "mock"
 os.environ["SYSTEM_ADMIN_USER_IDS"] = "1"
+
+
+def pytest_sessionfinish(session, exitstatus) -> None:
+    """释放 SQLite 连接池句柄，避免 Windows 退出清理临时 WAL 文件时报错。"""
+    try:
+        from app.db.session import engine
+
+        engine.dispose()
+    except Exception:
+        pass
