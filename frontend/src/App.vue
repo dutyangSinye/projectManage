@@ -14,49 +14,16 @@ import {
   LegendComponent,
   TooltipComponent,
 } from "echarts/components";
-import { init, use, type ECharts, type EChartsOption } from "echarts/core";
+import { init, use, type ECharts, type EChartsCoreOption } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
-
-const APPLICATION_TIME_ZONE = "Asia/Shanghai";
-const dateTimeParts = new Intl.DateTimeFormat("en-US", {
-  timeZone: APPLICATION_TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  hour12: false,
-});
-const dateParts = new Intl.DateTimeFormat("en-US", {
-  timeZone: APPLICATION_TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-const formatApplicationParts = (
-  formatter: Intl.DateTimeFormat,
-  value: Date = new Date(),
-) => Object.fromEntries(formatter.formatToParts(value).map(({ type, value: part }) => [type, part]));
-
-const applicationDate = (value: Date = new Date()) => {
-  const parts = formatApplicationParts(dateParts, value);
-  return `${parts.year}-${parts.month}-${parts.day}`;
-};
-
-const applicationTime = (value: Date = new Date()) => {
-  const parts = formatApplicationParts(dateTimeParts, value);
-  return `${parts.hour}:${parts.minute}`;
-};
-
-const parseApplicationDateTime = (value: string) => {
-  const normalized = value.trim().replace(" ", "T");
-  if (!/[zZ]|[+-]\d{2}:?\d{2}$/.test(normalized)) {
-    return new Date(`${normalized}+08:00`);
-  }
-  return new Date(normalized);
-};
+import {
+  APPLICATION_TIME_ZONE,
+  applicationDate,
+  applicationTime,
+  formatApplicationParts,
+  formatDateTimeParts,
+  parseApplicationDateTime,
+} from "./utils/datetime";
 
 use([
   BarChart,
@@ -727,6 +694,7 @@ type Project = {
   personnel_cost_usage_rate: number | null;
   cost_usage_rate: number | null;
   cost_execution_status: string;
+  expense_budget: number;
   expense_budget_remaining: number;
   expense_budget_usage_rate: number | null;
   execution_status: string;
@@ -2565,7 +2533,7 @@ const renderCharts = async () => {
   const unitName = "天";
   const rowsForUnit = (key: string) =>
     (report.value?.breakdowns[key] || []).filter((row) => row.unit === unit);
-  const makeChart = (element: HTMLElement | null, option: EChartsOption) => {
+  const makeChart = (element: HTMLElement | null, option: EChartsCoreOption) => {
     if (!element) return;
     element.innerHTML = "";
     const chart = init(element);
@@ -5364,7 +5332,7 @@ const renderBoardCharts = async () => {
   const grid = { left: 12, right: 18, top: 24, bottom: 30, containLabel: true };
   const makeChart = (
     element: HTMLElement | null,
-    option: EChartsOption,
+    option: EChartsCoreOption,
     onClick?: (params: { name?: string; dataIndex?: number }) => void,
   ) => {
     if (!element) return;
@@ -7211,7 +7179,7 @@ const expenseApprovalActionLabel = (action: string) =>
     "撤回申请": "撤回申请",
   })[action] || action;
 const workbenchGreeting = computed(() => {
-  const hour = Number(formatApplicationParts(dateTimeParts, currentTime.value).hour);
+  const hour = Number(formatDateTimeParts(currentTime.value).hour);
   if (hour < 6) return "晚上好";
   if (hour < 9) return "早上好";
   if (hour < 12) return "上午好";
@@ -7245,6 +7213,7 @@ const pageTitle = computed(
       projects: "项目管理",
       projectDetail: "项目详情",
       projectContracts: "项目合同",
+      contractDetail: "合同详情",
       projectReceipts: "合同收款",
       projectPayments: "合同付款",
       receiptLedger: "回款台账",
@@ -7636,7 +7605,7 @@ const formatDateTime = (value: string | null | undefined) => {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const parsed = parseApplicationDateTime(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  const parts = formatApplicationParts(dateTimeParts, parsed);
+  const parts = formatDateTimeParts(parsed);
   return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
 };
 const reportTypeLabel = (value: string) =>
@@ -13963,274 +13932,6 @@ onMounted(() => {
           <div v-if="rbacUserRoleFormOpen" class="modal-backdrop"><section class="modal-card rbac-modal" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">人员授权</span><h2>配置人员角色</h2><p class="muted">{{ rbacUserRoles.find((item) => item.user_id === rbacUserRoleForm.user_id)?.user_name }}</p></div><button class="modal-close" @click="resetRbacUserRoleForm">×</button></div><div class="rbac-role-check-grid"><label v-for="role in rbacRoles.filter((item) => item.is_active)" :key="role.id" class="rbac-role-check"><input v-model="rbacUserRoleForm.role_ids" type="checkbox" :value="role.id" /><span><strong>{{ role.name }}</strong><small>{{ role.description || '暂无说明' }}</small></span></label></div><section class="admin-scope-panel"><div><strong>数据访问范围覆盖</strong><p>保存后会覆盖所选角色在业务资源上的默认范围。</p></div><div class="admin-scope-fields"><label>范围<select v-model="rbacUserRoleForm.scope_type"><option value="SELF">仅本人</option><option value="OWNED_PROJECTS">负责项目</option><option value="DEPARTMENT_AND_CHILDREN">本部门及下级</option><option value="ALL">全部数据</option></select></label><label v-if="rbacUserRoleForm.scope_type === 'DEPARTMENT_AND_CHILDREN'">部门<select v-model.number="rbacUserRoleForm.scope_department_id"><option :value="null" disabled>请选择部门</option><option v-for="department in projectDepartmentOptions" :key="department.id" :value="department.id">{{ department.path || department.name }}</option></select></label></div></section><div class="form-footer"><button class="secondary" @click="resetRbacUserRoleForm">取消</button><button class="primary" :disabled="rbacUserRoleSaving" @click="saveRbacUserRoles">{{ rbacUserRoleSaving ? '保存中…' : '保存授权' }}</button></div></section></div>
           <div v-if="rbacEffectiveOpen" class="modal-backdrop"><section class="modal-card rbac-effective-modal" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">生效权限</span><h2>{{ rbacEffective?.user_name || '生效权限' }}</h2><p class="muted">展示权限来源、操作权限和数据范围。</p></div><button class="modal-close" @click="rbacEffectiveOpen = false">×</button></div><div v-if="rbacEffectiveLoading" class="empty">正在计算生效权限…</div><div v-else class="effective-permission-list"><div v-for="menu in rbacEffective?.menus || []" :key="menu.menu_code" class="effective-permission-row"><div><strong>{{ menu.label }}</strong><small>{{ menu.source_roles.join('、') || '系统规则' }}</small></div><div><span v-for="action in menu.actions" :key="action" class="tag teal">{{ rbacActionLabels[action] || '其他操作' }}</span><span v-if="menu.scope_type" class="tag gray">{{ rbacScopeLabels[menu.scope_type] || '未配置' }}</span></div></div><div v-if="!rbacEffective?.menus.length" class="empty">当前没有后台权限</div></div></section></div>
         </section>
-        <section
-          v-else-if="false && page === 'adminPermissions'"
-          class="page-view admin-permissions-page"
-        >
-          <div class="page-head">
-            <div>
-              <div class="eyebrow">系统管理 / 权限控制</div>
-              <h1>权限管理</h1>
-              <p class="muted">
-                只维护已加入管理的人员，并配置他们可以查看和操作的菜单。
-              </p>
-            </div>
-            <div class="actions">
-              <button
-                class="secondary"
-                @click="go('integrations')"
-                v-if="canManage('integrations')"
-              >
-                集成与通知</button
-              ><button class="secondary" @click="queryAdminPermissions">
-                查询</button
-              ><button
-                class="primary"
-                :disabled="!adminPermissionAvailableUsers.length"
-                @click="openAdminPermissionForm"
-              >
-                ＋ 添加管理员
-              </button>
-            </div>
-          </div>
-          <section class="card admin-permission-filter-card">
-            <div class="admin-permission-filter">
-              <label
-                >搜索已加入人员<input
-                  v-model.trim="adminPermissionKeyword"
-                  type="search"
-                  placeholder="按姓名或邮箱搜索"
-                  @keyup.enter="queryAdminPermissions" /></label
-              ><button class="primary" @click="queryAdminPermissions">
-                查询
-              </button>
-            </div>
-            <p class="form-helper">
-              未加入管理权限的组织人员不会显示在此列表。勾选菜单后保存即可授予查看和操作权限。
-            </p>
-          </section>
-          <section class="card admin-permission-list-card">
-            <div class="section-head">
-              <div>
-                <h2>已加入管理的人员</h2>
-                <p class="muted">共 {{ adminPermissions.length }} 名管理员</p>
-              </div>
-              <span class="tag teal">仅显示已配置人员</span>
-            </div>
-            <div v-if="adminPermissionLoading" class="empty">
-              正在读取管理员权限…
-            </div>
-            <div v-else-if="!adminPermissions.length" class="empty">
-              <h2>还没有加入管理的人员</h2>
-              <p>点击“添加管理员”，从飞书组织架构中选择人员。</p>
-              <button
-                class="primary"
-                :disabled="!adminPermissionAvailableUsers.length"
-                @click="openAdminPermissionForm"
-              >
-                添加第一位管理员
-              </button>
-            </div>
-            <div v-else class="table-wrap">
-              <table class="admin-permission-table">
-                <thead>
-                  <tr>
-                    <th>人员</th>
-                    <th>可见菜单与操作权限</th>
-                    <th>操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="item in adminPermissions" :key="item.user_id">
-                    <td class="admin-permission-person">
-                      <strong>{{ item.user_name }}</strong
-                      ><small>{{ item.department_name }}</small
-                      ><span v-if="item.is_system_admin" class="tag teal"
-                        >系统管理员</span
-                      >
-                    </td>
-                    <td>
-                      <div class="permission-menu-list">
-                        <label
-                          v-for="permission in permissionLabels"
-                          :key="permission.key"
-                          class="permission-menu-option"
-                          ><input
-                            v-model="item[permission.field]"
-                            type="checkbox"
-                            :disabled="item.is_system_admin"
-                          /><span>{{ permission.label }}</span></label
-                        >
-                      </div>
-                      <div class="project-data-scope-editor">
-                        <label>
-                          项目数据范围
-                          <select
-                            v-model="item.project_data_scope"
-                            :disabled="item.is_system_admin"
-                            @change="
-                              item.project_data_scope !== 'DEPARTMENT' &&
-                              (item.scope_department_id = null)
-                            "
-                          >
-                            <option value="OWNED">仅本人负责项目</option>
-                            <option value="DEPARTMENT">
-                              指定部门及下级部门
-                            </option>
-                            <option value="ALL">全部项目</option>
-                          </select>
-                        </label>
-                        <label v-if="item.project_data_scope === 'DEPARTMENT'">
-                          数据部门
-                          <select
-                            v-model.number="item.scope_department_id"
-                            :disabled="item.is_system_admin"
-                          >
-                            <option :value="null" disabled>请选择部门</option>
-                            <option
-                              v-for="department in projectDepartmentOptions"
-                              :key="department.id"
-                              :value="department.id"
-                            >
-                              {{ department.path || department.name }}
-                            </option>
-                          </select>
-                        </label>
-                      </div>
-                    </td>
-                    <td>
-                      <div class="table-actions">
-                        <button
-                          class="secondary permission-save"
-                          :disabled="
-                            item.is_system_admin ||
-                            adminPermissionSavingId === item.user_id
-                          "
-                          @click="saveAdminPermission(item)"
-                        >
-                          {{
-                            adminPermissionSavingId === item.user_id
-                              ? "保存中…"
-                              : "保存权限"
-                          }}</button
-                        ><button
-                          class="text-button danger-button"
-                          :disabled="
-                            item.is_system_admin ||
-                            adminPermissionSavingId === item.user_id
-                          "
-                          @click="clearAdminPermission(item)"
-                        >
-                          移除
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
-          <div v-if="adminPermissionFormOpen" class="modal-backdrop">
-            <section
-              class="modal-card admin-permission-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="admin-permission-modal-title"
-            >
-              <div class="modal-head">
-                <div>
-                  <div class="eyebrow">添加管理员</div>
-                  <h2 id="admin-permission-modal-title">添加管理员</h2>
-                  <p class="muted">
-                    从已同步的飞书组织架构选择人员，并设置可以查看和操作的菜单。
-                  </p>
-                </div>
-                <button
-                  class="modal-close"
-                  aria-label="关闭弹窗"
-                  @click="resetAdminPermissionForm"
-                >
-                  ×
-                </button>
-              </div>
-              <label
-                >选择人员<select v-model.number="adminPermissionForm.user_id">
-                  <option :value="0" disabled>请选择组织人员</option>
-                  <option
-                    v-for="person in adminPermissionAvailableUsers"
-                    :key="person.id"
-                    :value="person.id"
-                  >
-                    {{ person.name }} · {{ person.department_name }}
-                  </option>
-                </select></label
-              >
-              <div class="permission-menu-grid">
-                <label
-                  v-for="permission in permissionLabels"
-                  :key="permission.key"
-                  class="permission-menu-card"
-                  ><input
-                    v-model="adminPermissionForm[permission.field]"
-                    type="checkbox"
-                  /><span
-                    ><strong>{{ permission.label }}</strong
-                    ><small>允许查看并操作该管理菜单</small></span
-                  ></label
-                >
-              </div>
-              <section class="admin-scope-panel">
-                <div>
-                  <strong>项目数据范围</strong>
-                  <p>控制项目列表、项目看板和经营数据可查看的范围。</p>
-                </div>
-                <div class="admin-scope-fields">
-                  <label>
-                    数据范围
-                    <select
-                      v-model="adminPermissionForm.project_data_scope"
-                      @change="
-                        adminPermissionForm.project_data_scope !==
-                          'DEPARTMENT' &&
-                        (adminPermissionForm.scope_department_id = null)
-                      "
-                    >
-                      <option value="OWNED">仅本人负责项目</option>
-                      <option value="DEPARTMENT">指定部门及下级部门</option>
-                      <option value="ALL">全部项目</option>
-                    </select>
-                  </label>
-                  <label
-                    v-if="
-                      adminPermissionForm.project_data_scope === 'DEPARTMENT'
-                    "
-                  >
-                    数据部门
-                    <select
-                      v-model.number="adminPermissionForm.scope_department_id"
-                    >
-                      <option :value="null" disabled>请选择部门</option>
-                      <option
-                        v-for="department in projectDepartmentOptions"
-                        :key="department.id"
-                        :value="department.id"
-                      >
-                        {{ department.path || department.name }}
-                      </option>
-                    </select>
-                  </label>
-                </div>
-              </section>
-              <div class="form-footer">
-                <button class="secondary" @click="resetAdminPermissionForm">
-                  取消</button
-                ><button class="primary" @click="saveNewAdminPermission">
-                  保存管理员
-                </button>
-              </div>
-            </section>
-          </div>
-        </section>
         <section v-else-if="page === 'integrations'" class="page-view integration-page">
           <div class="page-head integration-page-head">
             <div>
@@ -15689,7 +15390,7 @@ onMounted(() => {
           :key="item.page"
           class="mobile-sheet-item"
           :class="{ active: page === item.page }"
-          @click="go(item.page)"
+          @click="go(item.page as Page)"
         >
           <span class="nav-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><use :href="`/menu-icons.svg#${item.icon}`"></use></svg></span>{{ item.label }}
         </button>
