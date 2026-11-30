@@ -8944,10 +8944,7 @@ tbody tr:hover td {
   gap: 14px;
 }
 .admin-worklog-filters {
-  grid-template-columns: repeat(5, minmax(120px, 1fr)) minmax(
-      220px,
-      1.35fr
-    ) minmax(130px, 0.8fr);
+  grid-template-columns: repeat(4, minmax(150px, 1fr));
   gap: 14px;
 }
 .admin-worklog-filters input,

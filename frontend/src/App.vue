@@ -1681,6 +1681,7 @@ const adminDepartmentOptions = ref<string[]>([]);
 const adminLoading = ref(false);
 const adminDepartment = ref("");
 const adminUserId = ref(0);
+const adminApproverUserId = ref(0);
 const adminProjectId = ref(0);
 const adminStatus = ref("");
 const adminPeriodStart = ref("");
@@ -5282,6 +5283,8 @@ const adminWorklogUrl = () => {
   if (adminDepartment.value)
     params.set("department_name", adminDepartment.value);
   if (adminUserId.value) params.set("user_id", String(adminUserId.value));
+  if (adminApproverUserId.value)
+    params.set("approver_user_id", String(adminApproverUserId.value));
   if (adminProjectId.value) params.set("project_id", String(adminProjectId.value));
   if (adminStatus.value) params.set("status", adminStatus.value);
   return `/api/v1/admin/worklogs?${params.toString()}`;
@@ -5294,6 +5297,8 @@ const adminWorklogExportUrl = () => {
   if (adminDepartment.value)
     params.set("department_name", adminDepartment.value);
   if (adminUserId.value) params.set("user_id", String(adminUserId.value));
+  if (adminApproverUserId.value)
+    params.set("approver_user_id", String(adminApproverUserId.value));
   if (adminProjectId.value) params.set("project_id", String(adminProjectId.value));
   if (adminStatus.value) params.set("status", adminStatus.value);
   return `/api/v1/admin/worklogs/export?${params.toString()}`;
@@ -14894,6 +14899,18 @@ onMounted(() => {
               <label
                 >填报人<select v-model.number="adminUserId">
                   <option :value="0">全部人员</option>
+                  <option
+                    v-for="person in demoUsers"
+                    :key="person.id"
+                    :value="person.id"
+                  >
+                    {{ person.name }} · {{ person.department_name }}
+                  </option>
+                </select></label
+              >
+              <label
+                >当前审批人<select v-model.number="adminApproverUserId">
+                  <option :value="0">全部审批人</option>
                   <option
                     v-for="person in demoUsers"
                     :key="person.id"

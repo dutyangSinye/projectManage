@@ -8926,6 +8926,7 @@ def admin_worklog_dataset(
     department_id: int | None = None,
     department_name: str | None = None,
     user_id: int | None = None,
+    approver_user_id: int | None = None,
     project_id: int | None = None,
     status: str | None = None,
     keyword: str | None = None,
@@ -8953,6 +8954,8 @@ def admin_worklog_dataset(
         query = query.where(Worklog.fill_date <= period_end)
     if user_id:
         query = query.where(Worklog.user_id == user_id)
+    if approver_user_id:
+        query = query.where(Worklog.approver_user_id == approver_user_id)
     if project_id:
         query = query.where(Worklog.project_id == project_id)
     if status:
@@ -9315,6 +9318,7 @@ def list_admin_worklogs(
     department_id: int | None = Query(default=None, gt=0),
     department_name: str | None = None,
     user_id: int | None = None,
+    approver_user_id: int | None = None,
     project_id: int | None = Query(default=None, gt=0),
     status: str | None = None,
     keyword: str | None = None,
@@ -9323,7 +9327,7 @@ def list_admin_worklogs(
     x_demo_user_id: int | None = Header(default=None),
     db: Session = Depends(get_db),
 ) -> AdminWorklogList:
-    """管理员分页查询全部工时，按日期、一级部门、填报人、状态和关键词筛选。"""
+    """管理员分页查询全部工时，按日期、一级部门、填报人、审批人、状态和关键词筛选。"""
     user = require_admin_permission(db, "worklogs", x_demo_user_id)
     if page < 1:
         raise HTTPException(400, "INVALID_PAGE")
@@ -9339,6 +9343,7 @@ def list_admin_worklogs(
         department_id=department_id,
         department_name=department_name,
         user_id=user_id,
+        approver_user_id=approver_user_id,
         project_id=project_id,
         status=status,
         keyword=keyword,
@@ -9375,6 +9380,7 @@ def export_admin_worklogs(
     department_id: int | None = Query(default=None, gt=0),
     department_name: str | None = None,
     user_id: int | None = None,
+    approver_user_id: int | None = None,
     project_id: int | None = Query(default=None, gt=0),
     status: str | None = None,
     keyword: str | None = None,
@@ -9393,6 +9399,7 @@ def export_admin_worklogs(
         department_id=department_id,
         department_name=department_name,
         user_id=user_id,
+        approver_user_id=approver_user_id,
         project_id=project_id,
         status=status,
         keyword=keyword,
