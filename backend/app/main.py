@@ -8923,6 +8923,7 @@ def admin_worklog_dataset(
     viewer: User | None = None,
     period_start: date | None = None,
     period_end: date | None = None,
+    date_field: str = "fill_date",
     department_id: int | None = None,
     department_name: str | None = None,
     user_id: int | None = None,
@@ -8947,11 +8948,16 @@ def admin_worklog_dataset(
     users = db.scalars(select(User)).all()
     user_departments = {user.id: (department_index.path(user.department_id) if user.department_id else "未分配部门") for user in users}
     user_department_ids = {user.id: user.department_id for user in users}
-    query = select(Worklog).order_by(Worklog.fill_date.desc(), Worklog.start_date.desc(), Worklog.id.desc())
+    if date_field == "start_date":
+        date_column = Worklog.start_date
+        query = select(Worklog).order_by(Worklog.start_date.desc(), Worklog.fill_date.desc(), Worklog.id.desc())
+    else:
+        date_column = Worklog.fill_date
+        query = select(Worklog).order_by(Worklog.fill_date.desc(), Worklog.start_date.desc(), Worklog.id.desc())
     if period_start:
-        query = query.where(Worklog.fill_date >= period_start)
+        query = query.where(date_column >= period_start)
     if period_end:
-        query = query.where(Worklog.fill_date <= period_end)
+        query = query.where(date_column <= period_end)
     if user_id:
         query = query.where(Worklog.user_id == user_id)
     if approver_user_id:
@@ -9056,8 +9062,8 @@ def monthly_ledger_dataset(
         db.scalars(
             select(Worklog).where(
                 Worklog.project_id.in_(project_ids),
-                Worklog.fill_date >= period_start,
-                Worklog.fill_date <= period_end,
+                Worklog.start_date >= period_start,
+                Worklog.start_date <= period_end,
             )
         ).all()
     )
@@ -9155,8 +9161,8 @@ def get_worklog_monthly_ledger_print(
         db.scalars(
             select(Worklog).where(
                 Worklog.project_id == project_id,
-                Worklog.fill_date >= period_start,
-                Worklog.fill_date <= period_end,
+                Worklog.start_date >= period_start,
+                Worklog.start_date <= period_end,
                 Worklog.status.in_(["APPROVED", "LOCKED"]),
             )
         ).all()
@@ -9213,6 +9219,7 @@ def list_worklog_monthly_ledger_details(
         viewer=user,
         period_start=period_start,
         period_end=period_end,
+        date_field="start_date",
         project_id=project_id,
         status=status,
         user_id=user_id,

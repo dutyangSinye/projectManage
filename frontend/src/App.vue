@@ -14671,7 +14671,7 @@ onMounted(() => {
               <div class="eyebrow">工时管理 / 月度台账</div>
               <h1>工时月度台账</h1>
               <p class="muted">
-                默认汇总本月每个项目的工时，可导出汇总，也可以点击项目查看当月明细。
+                默认按实际工作日期汇总本月每个项目的工时，可导出汇总，也可以点击项目查看当月明细。
               </p>
             </div>
             <div class="actions">
@@ -14707,7 +14707,7 @@ onMounted(() => {
             <div class="section-head">
               <div>
                 <h2>项目月度工时汇总</h2>
-                <p class="muted">按项目汇总月度工时；点击项目名称查看该月明细。</p>
+                <p class="muted">按项目与实际工作日期汇总月度工时；点击项目名称查看该月明细。</p>
               </div>
               <span class="tag teal">总计 {{ monthlyLedgerSummary.total_days || 0 }} 天</span>
             </div>
@@ -14774,7 +14774,7 @@ onMounted(() => {
               <table class="admin-worklog-table">
                 <thead>
                   <tr>
-                    <th>填报 / 工时日期</th>
+                    <th>工作 / 填报日期</th>
                     <th>人员 / 部门</th>
                     <th>工作内容</th>
                     <th>阶段</th>
@@ -14785,7 +14785,7 @@ onMounted(() => {
                 </thead>
                 <tbody>
                   <tr v-for="item in monthlyLedgerDetails.items" :key="item.id">
-                    <td class="admin-worklog-date"><strong>{{ item.fill_date || item.start_date }}</strong><small>{{ item.start_date }}<small v-if="item.end_date !== item.start_date"> 至 {{ item.end_date }}</small></small></td>
+                    <td class="admin-worklog-date"><strong>{{ item.start_date }}<span v-if="item.end_date !== item.start_date"> 至 {{ item.end_date }}</span></strong><small>填报 {{ item.fill_date || item.start_date }}</small></td>
                     <td><strong>{{ item.user_name_snapshot }}</strong><small>{{ item.user_department_name }}</small></td>
                     <td class="admin-worklog-summary"><strong>{{ workTypeLabel(item.work_type) }}</strong><span>{{ item.description }}</span></td>
                     <td>{{ item.stage }}<small>{{ workStatusLabel(item.work_status) }}</small></td>
