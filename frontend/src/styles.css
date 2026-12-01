@@ -3642,31 +3642,6 @@ textarea:focus {
   }
 }
 
-@media print {
-  body * {
-    visibility: hidden !important;
-  }
-  .monthly-print-paper,
-  .monthly-print-paper * {
-    visibility: visible !important;
-  }
-  .monthly-print-paper {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 210mm;
-    min-height: 0;
-    margin: 0;
-    padding: 16mm;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-  .monthly-print-toolbar {
-    display: none !important;
-  }
-}
-
 .finance-summary-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -13649,26 +13624,88 @@ tbody tr:hover td {
 }
 
 @media print {
-  body * {
-    visibility: hidden !important;
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
   }
-  .monthly-print-paper,
-  .monthly-print-paper * {
-    visibility: visible !important;
-  }
-  .monthly-print-paper {
-    position: absolute !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 210mm !important;
+  html,
+  body,
+  #app {
+    height: auto !important;
     min-height: 0 !important;
     margin: 0 !important;
-    padding: 16mm !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  /* 彻底隐藏非打印区域，避免 visibility: hidden 残留多页空白高度 */
+  .app-shell > :not(.main),
+  .main > :not(.content),
+  .content > :not(.admin-worklogs-page),
+  .admin-worklogs-page > :not(.monthly-print-backdrop),
+  .monthly-print-toolbar {
+    display: none !important;
+  }
+  .app-shell,
+  .main,
+  .content,
+  .admin-worklogs-page {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  /* 解除弹窗 position: fixed 与滚动裁剪，防止每页重复印出整份表格 */
+  .monthly-print-backdrop {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: transparent !important;
+  }
+  .monthly-print-modal {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
     border: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
+    background: transparent !important;
   }
-  .monthly-print-toolbar {
-    display: none !important;
+  .monthly-print-paper {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+  .monthly-print-table thead {
+    display: table-header-group;
+  }
+  .monthly-print-table tfoot {
+    display: table-row-group;
+  }
+  .monthly-print-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }
